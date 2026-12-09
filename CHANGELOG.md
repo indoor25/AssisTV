@@ -3,6 +3,13 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.8
+
+- The card's movie search, favorites, "Watch later", archive list and PIN now work for **every** Home Assistant
+  user, not only administrators. Requests from the card carry `card: 1`; the add-on also puts the answer into the
+  new sensor `sensor.iptv_karta_otvet`, and the card reads it with `subscribe_entities` (the `mqtt/subscribe`
+  it used before is admin-only). Answers can exceed 16 KB — exclude the sensor from `recorder`.
+
 ## Add-on 2.22.7
 
 - New section on the add-on page — **"Watch later" from a phone**: what the Android app does, a QR code to download

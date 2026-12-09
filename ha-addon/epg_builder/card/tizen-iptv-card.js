@@ -17,7 +17,8 @@
  * Команды уходят через mqtt.publish в топики этого телевизора — iptv/<tv_id>/set_channel,
  * iptv/<tv_id>/command, iptv/<tv_id>/set_playlist. Вкладка «Фильмы и сериалы»: поиск и детали — запросы
  * аддону iptv/vod/search|details, запуск — iptv/request {action: vod_play, tv, fid} (аддон при необходимости
- * включит TV и плеер); ответы приходят подпиской mqtt/subscribe через websocket HA (только для админов HA). Поиск — ChannelMatch из js/channel-match.js плеера
+ * включит TV и плеер); в запросе card: 1 — аддон кладёт ответ ещё в датчик sensor.iptv_karta_otvet, карточка
+ * читает его подпиской subscribe_entities (её дают всем пользователям HA, а mqtt/subscribe — только админам). Поиск — ChannelMatch из js/channel-match.js плеера
  * (аддон склеивает его с этим файлом), поэтому находит каналы с опечатками так же, как TV.
  *
  * Родительский контроль (аддон, parental.js; в channels-<tv_id>.json — parental {enabled, mode, groups}): группы под
@@ -38,6 +39,7 @@
     I18n.setLanguage(haLanguage());
     const _t = (key, params) => I18n.t(key, params);
     const PAGE = 60;                  // плиток за раз — в группе «кино» их почти 300
+    const ANSWER_ENTITY = 'sensor.iptv_karta_otvet';   // ответы аддона карточке (server.js publishAssistSensor)
     const DATA_REFRESH_MS = 15 * 60 * 1000;
     const VOL_SEND_MS = 200;          // ползунок громкости: не чаще одной команды за это время
     const VOL_HOLD_MS = 1200;         // столько держим своё значение, не давая состоянию от TV вернуть старое
@@ -751,33 +753,40 @@
 
         _mqttErrorText(err) {
             const msg = (err && (err.message || err.code)) || String(err);
-            return /unauthorized|admin/i.test(msg)
-                ? _t('card.adminOnly')
-                : _t('card.mqttError', { error: msg });
+            return _t('card.mqttError', { error: msg });
         }
 
-        /** Ответы аддона: iptv/vod/search/result, iptv/vod/details/result, iptv/request/result — по request_id. */
+        /**
+         * Ответы аддона — из датчика sensor.iptv_karta_otvet (состояние — request_id, атрибуты — весь ответ).
+         * Подписка subscribe_entities на один этот датчик, а не hass.states: её события приходят по одному, а
+         * обновления hass карточке HA склеивает — два ответа подряд, и первый потерялся бы. Изменения приходят
+         * разницей («+» — новые и изменённые атрибуты, «-» — удалённые), поэтому атрибуты собираем сами.
+         */
         _ensureMqtt() {
             if (this._mqttReady) return this._mqttReady;
             if (!this._hass) return Promise.reject(new Error('нет hass'));
+            if (!this._hass.states[ANSWER_ENTITY]) return Promise.reject(new Error(_t('card.noAnswerSensor', { entity: ANSWER_ENTITY })));
             this._pending = this._pending || new Map();
-            // iptv/request/result — через «/#»: HA отдаёт одно сообщение всем подписчикам с той же строкой топика,
-            // а websocket-подписка получает байты. Когда она срабатывала первой, атрибуты sensor.iptv_otvet
-            // не обновлялись («JSON result was not a dictionary»), и скрипты Assist ждали ответ до таймаута.
-            const topics = ['iptv/vod/search/result', 'iptv/vod/details/result', 'iptv/request/result/#', 'iptv/card/request/result'];
+            let attrs = {};
             const onMsg = (m) => {
-                let p;
-                try { p = JSON.parse(m.payload); } catch (e) { return; }
-                const w = p && this._pending.get(p.request_id);
+                if (m.a && m.a[ANSWER_ENTITY]) attrs = Object.assign({}, m.a[ANSWER_ENTITY].a || {});
+                const d = m.c && m.c[ANSWER_ENTITY];
+                if (d) {
+                    if (d['+'] && d['+'].a) Object.assign(attrs, d['+'].a);
+                    if (d['-'] && d['-'].a) d['-'].a.forEach(k => { delete attrs[k]; });
+                }
+                if (!(m.a && m.a[ANSWER_ENTITY]) && !d) return;
+                const w = this._pending.get(attrs.request_id);
                 if (!w) return;
-                this._pending.delete(p.request_id);
+                this._pending.delete(attrs.request_id);
                 clearTimeout(w.timer);
-                clearTimeout(w.retry);
+                const p = Object.assign({}, attrs);
+                delete p.friendly_name;
+                delete p.icon;
                 w.resolve(p);
             };
-            this._mqttReady = Promise.all(topics.map(topic =>
-                this._hass.connection.subscribeMessage(onMsg, { type: 'mqtt/subscribe', topic })))
-                .then(unsubs => { this._mqttUnsubs = unsubs; return new Promise(r => setTimeout(r, 700)); })
+            this._mqttReady = this._hass.connection.subscribeMessage(onMsg, { type: 'subscribe_entities', entity_ids: [ANSWER_ENTITY] })
+                .then(unsub => { this._mqttUnsubs = [unsub]; })
                 .catch(err => { this._mqttReady = null; throw err; });
             return this._mqttReady;
         }
@@ -788,19 +797,17 @@
             this._mqttReady = null;
         }
 
-        /** Запрос аддону с ожиданием ответа. idempotent — можно повторить, если ответ не пришёл (поиск, детали). */
-        async _rpc(topic, body, { timeout = 20000, idempotent = true } = {}) {
+        /** Запрос аддону с ожиданием ответа (card: 1 — аддон продублирует ответ в датчик карточки). */
+        async _rpc(topic, body, { timeout = 20000 } = {}) {
             await this._ensureMqtt();
             const id = 'card-' + Math.random().toString(36).slice(2, 10);
-            const payload = JSON.stringify(Object.assign({ request_id: id }, body));
-            const send = () => this._hass.callService('mqtt', 'publish', { topic, payload });
+            const payload = JSON.stringify(Object.assign({ request_id: id, card: 1 }, body));
             return new Promise((resolve, reject) => {
                 const w = { resolve };
-                w.timer = setTimeout(() => { this._pending.delete(id); clearTimeout(w.retry); reject(new Error(_t('card.addonTimeout'))); }, timeout);
-                // самый первый запрос может уйти раньше, чем брокер оформил подписку HA — ответ потеряется
-                if (idempotent) w.retry = setTimeout(send, 4000);
+                w.timer = setTimeout(() => { this._pending.delete(id); reject(new Error(_t('card.addonTimeout'))); }, timeout);
                 this._pending.set(id, w);
-                send();
+                this._hass.callService('mqtt', 'publish', { topic, payload })
+                    .catch(err => { this._pending.delete(id); clearTimeout(w.timer); reject(err); });
             });
         }
 

@@ -909,7 +909,20 @@ function publishAssistSensor() {
         icon: 'mdi:message-reply-text-outline',
         device: { identifiers: ['iptv_addon'], name: tr('assist.deviceName'), manufacturer: 'AssisTV', model: 'epg_builder' }
     }, { retain: true });
+    // sensor.iptv_karta_otvet — ответы карточке HA (поиск фильмов, избранное, архив, PIN). Карточка читает его
+    // из hass.states: подписка mqtt/subscribe в HA доступна только администраторам, а состояния видят все.
+    // Состояние — request_id, атрибуты — весь ответ. Атрибуты бывают больше 16 КБ — датчик стоит исключить из recorder.
+    mqttPublish('homeassistant/sensor/iptv_addon/card_answer/config', {
+        name: tr('card.answerSensorName'), unique_id: 'iptv_addon_card_answer', object_id: 'iptv_karta_otvet',
+        default_entity_id: 'sensor.iptv_karta_otvet',
+        state_topic: CARD_ANSWER_TOPIC, json_attributes_topic: CARD_ANSWER_TOPIC,
+        value_template: "{{ (value_json.request_id or '') | string | truncate(250) }}",
+        icon: 'mdi:card-search-outline', entity_category: 'diagnostic',
+        device: { identifiers: ['iptv_addon'], name: tr('assist.deviceName'), manufacturer: 'AssisTV', model: 'epg_builder' }
+    }, { retain: true });
 }
+
+const CARD_ANSWER_TOPIC = 'iptv/card/answer';
 
 async function startMqtt() {
     let mqtt;
@@ -1867,7 +1880,7 @@ async function requestCommand(msg) {
 async function handleRequest(msg, resultTopic = 'iptv/request/result') {
     const rid = msg.request_id != null ? msg.request_id : 'r' + (++requestSeq);
     const action = String(msg.action || '');
-    const reply = obj => mqttPublish(resultTopic, Object.assign({ request_id: rid, action }, obj));
+    const reply = obj => cardReply(msg, resultTopic, Object.assign({ request_id: rid, action }, obj));
     try {
         if (action === 'vod_search') {
             // голосом список зачитывается вслух: три названия — предел, дальше ассистент должен переспрашивать
@@ -2437,10 +2450,16 @@ async function handleVodTopic(kind, text) {
         const body = kind === 'search'
             ? await vod.search(msg.query || '', { limit: msg.limit || 24, src: msg.src || undefined })
             : { item: await vod.details(msg.id != null && msg.id !== '' ? msg.id : msg.fid) };
-        mqttPublish(topic, Object.assign({ request_id: msg.request_id, ok: true }, body));
+        cardReply(msg, topic, Object.assign({ request_id: msg.request_id, ok: true }, body));
     } catch (err) {
-        mqttPublish(topic, { request_id: msg.request_id, ok: false, error: err.message });
+        cardReply(msg, topic, { request_id: msg.request_id, ok: false, error: err.message });
     }
+}
+
+/** Ответ на свой топик и, если спросила карточка (msg.card), ещё в датчик ответов карточки. */
+function cardReply(msg, topic, obj) {
+    mqttPublish(topic, obj);
+    if (msg && msg.card) mqttPublish(CARD_ANSWER_TOPIC, obj);
 }
 
 // ───────────────────────── HTTP ─────────────────────────

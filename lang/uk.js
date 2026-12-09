@@ -309,7 +309,7 @@
         'card.vodIntro': 'Введіть назву — пошук у джерелі фільмів. Вибраний фільм увімкнеться на цьому телевізорі.',
         'card.searching': 'Шукаю «{query}»…',
         'card.searchFailed': 'Пошук не вдався: {error}',
-        'card.adminOnly': 'Пошук фільмів доступний лише адміністратору Home Assistant (потрібна підписка на MQTT).',
+        'card.noAnswerSensor': 'Немає датчика відповідей картки ({entity}) — оновіть аддон AssisTV.',
         'card.mqttError': 'Немає зв’язку з MQTT Home Assistant: {error}',
         'card.addonTimeout': 'аддон не відповів',
         'card.watchOnTv': 'Дивитися на телевізорі',
@@ -498,6 +498,7 @@
 
         // ─── відповіді аддона для голосу і чату (Assist) ───
         'assist.sensorName': 'Відповідь',
+        'card.answerSensorName': 'Відповідь картці',
         'assist.deviceName': 'AssisTV аддон',
         'assist.badJson': 'Запит має бути JSON',
         'assist.whichTv': 'На якому телевізорі? {list}',

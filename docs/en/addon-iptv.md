@@ -272,7 +272,7 @@ node tools/i18n-check.js              # translations: every language has the sam
 | A channel has a logo but no guide | a gap in the source: it has no programmes for some channels at all. Only a second source in `epg_urls` helps |
 | The TV says the add-on is unavailable | the add-on log has no requests from the TV — check the add-on address in the TV settings and that the TV and the server are on the same network |
 | The card is old | reload the HA page; an old card version sends old commands |
-| Movie search in the card is silent | the MQTT subscription is available to HA administrators only |
+| Movie search in the card is silent | the add-on is older than 2.22.8 (search then worked for HA administrators only) or the page was not reloaded |
 | Movies have no rating | no key is set or the daily quota ran out — `/status`, the `kinopoisk` field |
 | No "Reviews" button | `kinopoisk_key` is not set or the movie has no reviews |
 | A new movie source is not visible | `/status` → `vod_sources`: is it there and does it have an `error` ([vod-plugins.md](vod-plugins.md)) |

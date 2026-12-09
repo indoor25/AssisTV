@@ -309,7 +309,7 @@
         'card.vodIntro': 'Titel eingeben — Suche in der Filmquelle. Der gewählte Film startet auf diesem Fernseher.',
         'card.searching': 'Suche „{query}“…',
         'card.searchFailed': 'Suche fehlgeschlagen: {error}',
-        'card.adminOnly': 'Die Filmsuche ist nur für Home-Assistant-Administratoren verfügbar (MQTT-Abonnement nötig).',
+        'card.noAnswerSensor': 'Kein Antwortsensor der Karte ({entity}) — AssisTV-Add-on aktualisieren.',
         'card.mqttError': 'Keine Verbindung zu MQTT in Home Assistant: {error}',
         'card.addonTimeout': 'das Add-on hat nicht geantwortet',
         'card.watchOnTv': 'Auf dem Fernseher ansehen',
@@ -498,6 +498,7 @@
 
         // ─── Antworten des Add-ons für Sprache und Chat (Assist) ───
         'assist.sensorName': 'Antwort',
+        'card.answerSensorName': 'Kartenantwort',
         'assist.deviceName': 'AssisTV-Add-on',
         'assist.badJson': 'Die Anfrage muss JSON sein',
         'assist.whichTv': 'Auf welchem Fernseher? {list}',

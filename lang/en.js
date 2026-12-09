@@ -309,7 +309,7 @@
         'card.vodIntro': 'Type a title to search the movie source. The chosen movie will play on this TV.',
         'card.searching': 'Searching for “{query}”…',
         'card.searchFailed': 'Search failed: {error}',
-        'card.adminOnly': 'Movie search is available only to a Home Assistant administrator (MQTT subscription required).',
+        'card.noAnswerSensor': 'No card answer sensor ({entity}) — update the AssisTV add-on.',
         'card.mqttError': 'No connection to Home Assistant MQTT: {error}',
         'card.addonTimeout': 'the add-on did not respond',
         'card.watchOnTv': 'Watch on TV',
@@ -498,6 +498,7 @@
 
         // ─── add-on answers for voice and chat (Assist) ───
         'assist.sensorName': 'Answer',
+        'card.answerSensorName': 'Card answer',
         'assist.deviceName': 'AssisTV add-on',
         'assist.badJson': 'The request must be JSON',
         'assist.whichTv': 'On which TV? {list}',

@@ -64,7 +64,7 @@ The card speaks the language of the Home Assistant user (Profile → Language).
 | "Custom element doesn't exist: tizen-iptv-card" | the resource is not added or the page was not reloaded (step 3.1) |
 | The TV list in the editor is empty | the player has never been started on the TV, or the add-on is not running |
 | No channels are shown | the add-on has not built the playlist yet — wait a minute and reload the page |
-| Movie search is silent | search works for Home Assistant administrator users only |
+| Movie search is silent or "No card answer sensor" | update the AssisTV add-on to 2.22.8 and reload the page; Home Assistant must have the `sensor.iptv_karta_otvet` sensor |
 | The card behaves the old way after an add-on update | reload the page (Ctrl+F5); in the HA app — pull the screen down |
 | "Turn on TV" does not turn it on | remote and media_player are not chosen for the TV on the AssisTV page (the Samsung Smart TV integration) |
 

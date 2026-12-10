@@ -499,6 +499,8 @@
         // ─── Antworten des Add-ons für Sprache und Chat (Assist) ───
         'assist.sensorName': 'Antwort',
         'card.answerSensorName': 'Kartenantwort',
+
+        'card.askEntityName': 'Kartenbefehle',
         'assist.deviceName': 'AssisTV-Add-on',
         'assist.badJson': 'Die Anfrage muss JSON sein',
         'assist.whichTv': 'Auf welchem Fernseher? {list}',

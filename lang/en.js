@@ -499,6 +499,8 @@
         // ─── add-on answers for voice and chat (Assist) ───
         'assist.sensorName': 'Answer',
         'card.answerSensorName': 'Card answer',
+
+        'card.askEntityName': 'Card commands',
         'assist.deviceName': 'AssisTV add-on',
         'assist.badJson': 'The request must be JSON',
         'assist.whichTv': 'On which TV? {list}',

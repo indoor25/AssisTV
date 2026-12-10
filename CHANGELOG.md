@@ -3,6 +3,13 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.9
+
+- The card no longer uses `mqtt.publish` (Home Assistant allows it to administrators only): channel, volume,
+  pause, power and every request go through the new `notify.iptv_karta` entity (`notify.send_message`, any user may
+  call it); the add-on publishes only the topics the card itself uses. Together with 2.22.8 the card now fully works
+  for non-admin users.
+
 ## Add-on 2.22.8
 
 - The card's movie search, favorites, "Watch later", archive list and PIN now work for **every** Home Assistant

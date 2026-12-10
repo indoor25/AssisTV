@@ -499,6 +499,8 @@
         // ─── ответы аддона для голоса и чата (Assist) ───
         'assist.sensorName': 'Ответ',
         'card.answerSensorName': 'Ответ карточке',
+
+        'card.askEntityName': 'Команды карточки',
         'assist.deviceName': 'AssisTV аддон',
         'assist.badJson': 'Запрос должен быть JSON',
         'assist.whichTv': 'На каком телевизоре? {list}',

@@ -40,6 +40,7 @@
     const _t = (key, params) => I18n.t(key, params);
     const PAGE = 60;                  // плиток за раз — в группе «кино» их почти 300
     const ANSWER_ENTITY = 'sensor.iptv_karta_otvet';   // ответы аддона карточке (server.js publishAssistSensor)
+    const ASK_ENTITY = 'notify.iptv_karta';            // команды карточки аддону (server.js cardAsk)
     const DATA_REFRESH_MS = 15 * 60 * 1000;
     const VOL_SEND_MS = 200;          // ползунок громкости: не чаще одной команды за это время
     const VOL_HOLD_MS = 1200;         // столько держим своё значение, не давая состоянию от TV вернуть старое
@@ -553,8 +554,19 @@
         }
 
         _publish(topic, payload) {
-            if (!this._hass) return;
-            this._hass.callService('mqtt', 'publish', { topic, payload: String(payload) });
+            if (!this._hass) return Promise.reject(new Error('нет hass'));
+            // mqtt.publish HA разрешает только администраторам — шлём через notify-сущность аддона, её может вызвать
+            // любой пользователь (аддон сам публикует разрешённые топики). Нет сущности (старый аддон) — как раньше.
+            if (this._hass.states[ASK_ENTITY]) {
+                return this._hass.callService('notify', 'send_message',
+                    { entity_id: ASK_ENTITY, message: JSON.stringify({ topic, payload: String(payload) }) });
+            }
+            return this._hass.callService('mqtt', 'publish', { topic, payload: String(payload) });
+        }
+
+        /** Команда без ожидания ответа: ошибку отправки показываем плашкой, а не теряем в консоли. */
+        _send(topic, payload) {
+            this._publish(topic, payload).catch(err => this._toast(_t('card.mqttError', { error: (err && err.message) || String(err) })));
         }
 
         /** HA уже знает, что TV выключен. Плеер при этом ещё ~40 с числится в MQTT «воспроизведение»:
@@ -599,7 +611,7 @@
 
         _command(cmd) {
             if (!this._available()) return this._toast(_t('card.playerOffTv'));
-            this._publish(this._topic + '/command', cmd);
+            this._send(this._topic + '/command', cmd);
         }
 
         _switchTo(channel, tile) {
@@ -607,7 +619,7 @@
             // защищённый канал: телевизор примет его только от аддона, который проверил PIN
             if (this._isProtected(channel)) return this._switchProtected(channel, tile);
             if (!this._available()) return this._toast(_t('card.playerOffTv'));
-            this._publish(this._topic + '/set_channel', channel[0]);
+            this._send(this._topic + '/set_channel', channel[0]);
             this.shadowRoot.querySelectorAll('.tile.pending').forEach(t => t.classList.remove('pending'));
             if (tile) tile.classList.add('pending');
             this._toast(_t('card.switching', { name: channel[0] }));
@@ -684,7 +696,7 @@
                 // media_player.turn_on у Samsung TV — только Wake-on-LAN, а этот TV (по Wi-Fi) его не слышит.
                 // Включает аддон (server.js, tvPowerOn): смотрит PowerState телевизора, шлёт KEY_POWER через
                 // HA, ждёт включения и повторяет. KEY_POWER — переключатель, поэтому сама карточка его не шлёт.
-                this._publish(this._topic + '/tv/power_on', '1');
+                this._send(this._topic + '/tv/power_on', '1');
                 this._powerOnAt = Date.now();
                 this._toast(_t('card.poweringOn'));
                 this._renderPlayer();
@@ -694,7 +706,7 @@
             } else if (name === 'launch') {
                 // media_player.play_media (app) приложение из режима разработчика молча не запускает —
                 // запуск делает аддон через REST-API телевизора (server.js, launchTvApp)
-                this._publish(this._topic + '/tv/launch', this._config.app_id);
+                this._send(this._topic + '/tv/launch', this._config.app_id);
                 this._toast(_t('card.launching'));
             }
         }
@@ -727,7 +739,7 @@
             this._setMode('tv');
             if (name === this._tvPlaylist() || list.filter(p => p.kind === 'tv').length < 2) return;
             if (!this._available()) return this._toast(_t('card.playerOffTv'));
-            this._publish(this._topic + '/set_playlist', name);
+            this._send(this._topic + '/set_playlist', name);
             this._pendingPlaylist = name;
             this._renderPlaylists();
             this._toast(_t('card.openingPlaylist', { name }));
@@ -806,7 +818,7 @@
                 const w = { resolve };
                 w.timer = setTimeout(() => { this._pending.delete(id); reject(new Error(_t('card.addonTimeout'))); }, timeout);
                 this._pending.set(id, w);
-                this._hass.callService('mqtt', 'publish', { topic, payload })
+                this._publish(topic, payload)
                     .catch(err => { this._pending.delete(id); clearTimeout(w.timer); reject(err); });
             });
         }

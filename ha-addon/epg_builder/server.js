@@ -920,9 +920,34 @@ function publishAssistSensor() {
         icon: 'mdi:card-search-outline', entity_category: 'diagnostic',
         device: { identifiers: ['iptv_addon'], name: tr('assist.deviceName'), manufacturer: 'AssisTV', model: 'epg_builder' }
     }, { retain: true });
+    // notify.iptv_karta — команды карточки. mqtt.publish в HA только для администраторов, а notify.send_message
+    // может вызвать любой пользователь: карточка шлёт сюда {topic, payload}, аддон публикует сам (cardAsk).
+    mqttPublish('homeassistant/notify/iptv_addon/card_ask/config', {
+        name: tr('card.askEntityName'), unique_id: 'iptv_addon_card_ask', object_id: 'iptv_karta',
+        default_entity_id: 'notify.iptv_karta', command_topic: CARD_ASK_TOPIC,
+        icon: 'mdi:remote-tv', entity_category: 'diagnostic',
+        device: { identifiers: ['iptv_addon'], name: tr('assist.deviceName'), manufacturer: 'AssisTV', model: 'epg_builder' }
+    }, { retain: true });
 }
 
 const CARD_ANSWER_TOPIC = 'iptv/card/answer';
+const CARD_ASK_TOPIC = 'iptv/card/ask';
+const CARD_ASK_COMMON = new Set(['iptv/request', 'iptv/card/request', 'iptv/vod/search', 'iptv/vod/details']);
+const CARD_ASK_TV = new Set(['set_channel', 'command', 'set_playlist', 'tv/power_on', 'tv/launch']);
+
+/**
+ * Команда карточки {topic, payload} → публикуем от имени аддона, но только топики, которые шлёт сама карточка:
+ * запросы аддону и команды зарегистрированному телевизору. Защищённый канал TV без ключа PIN так и не включит.
+ */
+function cardAsk(text) {
+    let msg;
+    try { msg = JSON.parse(text); } catch (e) { return log('карточка: команда не JSON'); }
+    const topic = msg && typeof msg.topic === 'string' ? msg.topic : '';
+    const m = topic.match(/^iptv\/([^/]+)\/(.+)$/);
+    const ok = CARD_ASK_COMMON.has(topic) || (m && tvs[m[1]] && CARD_ASK_TV.has(m[2]));
+    if (!ok) return log(`карточка: топик не разрешён: ${topic.slice(0, 80)}`);
+    mqttPublish(topic, msg.payload == null ? '' : String(msg.payload));
+}
 
 async function startMqtt() {
     let mqtt;
@@ -937,7 +962,7 @@ async function startMqtt() {
         log(`MQTT: подключён к ${mqttLogin.url}`);
         client.subscribe(['iptv/+/channels', 'iptv/+/availability', 'iptv/+/tv/power_on', 'iptv/+/tv/launch', 'iptv/+/tv/power_off',
             'iptv/+/set_channel/result', 'iptv/+/vod/play/result', 'iptv/+/command/result', 'iptv/+/state',
-            'iptv/request', 'iptv/card/request', 'iptv/vod/search', 'iptv/vod/details']);
+            'iptv/request', 'iptv/card/request', 'iptv/vod/search', 'iptv/vod/details', CARD_ASK_TOPIC]);
         clearOldPlayerTopics();
         publishAssistSensor();
         Object.values(tvs).forEach(publishTvConfig);
@@ -947,6 +972,10 @@ async function startMqtt() {
     client.on('message', (topic, payload, packet) => {
         const text = payload.toString('utf8');
         if (!packet.retain) feedWaiters(topic, text);
+        if (topic === CARD_ASK_TOPIC) {
+            if (!packet.retain && text) cardAsk(text);
+            return;
+        }
         // iptv/card/request — то же самое для карточки HA: ответ идёт мимо sensor.iptv_otvet (списки передач
         // архива в атрибутах сенсора не нужны, а у атрибутов есть предел размера)
         if (topic === 'iptv/request' || topic === 'iptv/card/request') {

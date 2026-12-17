@@ -9,6 +9,7 @@ their texts from the files in this folder:
 | `ru.js` | Russian |
 | `uk.js` | Ukrainian |
 | `de.js` | German |
+| `nl.js` | Dutch |
 
 Where the language is chosen:
 
@@ -37,9 +38,9 @@ guide as they are.
 6. Load the file:
    - TV app: add `<script src="lang/<code>.js"></script>` to `index.html` next to the others;
    - add-on and card: add the code to the list in `ha-addon/epg_builder/server.js`
-     (`['ru', 'en', 'uk', 'de'].forEach(…)`) and in `ha-addon/epg_builder/card-data.js` (`lang/<code>.js`);
+     (`['ru', 'en', 'uk', 'de', 'nl'].forEach(…)`) and in `ha-addon/epg_builder/card-data.js` (`lang/<code>.js`);
      `deploy.ps1` copies all `lang/*.js` by itself;
-   - add-on option: add the code to `language: list(auto|en|ru|uk|de)` in
+   - add-on option: add the code to `language: list(auto|en|ru|uk|de|nl)` in
      `ha-addon/epg_builder/config.yaml`, and optionally add `ha-addon/epg_builder/translations/<code>.yaml`
      (names of the add-on options in the Home Assistant UI).
 7. Check it:

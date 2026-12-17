@@ -37,7 +37,7 @@ const TIMEOUT_MS = 8000;
 const SAVE_DELAY_MS = 5000;
 
 // язык аддона → язык TMDB (описания и названия жанров приходят на нём)
-const LANGS = { ru: 'ru-RU', en: 'en-US', uk: 'uk-UA', de: 'de-DE' };
+const LANGS = { ru: 'ru-RU', en: 'en-US', uk: 'uk-UA', de: 'de-DE', nl: 'nl-NL' };
 
 const norm = s => String(s || '').toLowerCase().replace(/ё/g, 'е').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 

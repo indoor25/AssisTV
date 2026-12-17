@@ -65,6 +65,6 @@ schema:
     - str
   # WebSocket-порт Mosquitto — его адрес и логин аддон выдаёт телевизору при регистрации
   mqtt_ws_port: port
-  language: list(auto|en|ru|uk|de)
+  language: list(auto|en|ru|uk|de|nl)
   tmdb_key: str?
   kinopoisk_key: str?

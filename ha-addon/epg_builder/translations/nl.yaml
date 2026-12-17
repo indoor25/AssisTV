@@ -1,0 +1,31 @@
+configuration:
+  playlists:
+    name: Afspeellijsten
+    description: "M3U-afspeellijsten (zenders): naam en URL. Bronnen voor films en series stel je in op de add-onpagina, onderdeel \"Plugins\"."
+  epg_urls:
+    name: Bronnen tv-gids (XMLTV)
+    description: Eén of meer .xml- of .xml.gz-links. Bij conflicten wint de bovenste.
+  past_hours:
+    name: Uren terug
+    description: Hoeveel uur aan voorbije programma's in de afspeellijst voor de tv blijft.
+  future_hours:
+    name: Uren vooruit
+    description: Hoeveel uur vooruit bewaard wordt.
+  refresh_hours:
+    name: Opnieuw maken elke (uur)
+    description: Hoe vaak afspeellijsten en de tv-gids opnieuw worden gedownload.
+  manual_map:
+    name: Handmatige zenderkoppeling
+    description: "Regels als: Naam in afspeellijst = EPG-id of EPG-naam. Makkelijker op de add-onpagina (+ Zender koppelen)."
+  mqtt_ws_port:
+    name: Mosquitto WebSocket-poort
+    description: Deze poort geeft de add-on aan de tv's (de speler verbindt via WebSocket met MQTT).
+  language:
+    name: Taal
+    description: Taal van de add-onpagina en van antwoorden voor spraak en chat (Assist). auto — de taal van Home Assistant.
+  tmdb_key:
+    name: TMDB API-sleutel
+    description: "Beoordelingen, genres en beschrijvingen van films via themoviedb.org. De sleutel is gratis: op de site Settings → API → API Key (v3 auth). Leeg laten om uit te zetten."
+  kinopoisk_key:
+    name: Kinopoisk API-sleutel
+    description: "Kinopoisk-score en Russischtalige recensies. Gratis sleutel via kinopoiskapiunofficial.tech (onofficiële API). Leeg — geen recensies, beoordelingen alleen via TMDB."

@@ -521,6 +521,7 @@
         'assist.playerOffShort': '“{tv}”: the player is not running',
         'assist.playerOffAll': 'The player is not running on any TV right now',
         'assist.playerOff': 'The player is not running on the TV “{tv}”',
+        'assist.tvOff': 'The TV “{tv}” is off',
         'assist.playerOpened': 'The player is open on the TV “{tv}”',
         'assist.tvWaking': 'The TV “{tv}” is on, the player will open in a few seconds',
         'assist.playerStartFailed': 'Could not start the player on the TV “{tv}”',

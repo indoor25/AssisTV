@@ -727,9 +727,9 @@ async function launchTvApp(target, appId) {
  */
 const powerBusy = new Set();
 
-async function tvPowerState(host) {
+async function tvPowerState(host, timeout = 4000) {
     try {
-        const res = await fetch(`http://${host}:8001/api/v2/`, { signal: AbortSignal.timeout(4000) });
+        const res = await fetch(`http://${host}:8001/api/v2/`, { signal: AbortSignal.timeout(timeout) });
         const d = await res.json();
         return (d.device && d.device.PowerState) || 'on';   // старые прошивки PowerState не сообщают
     } catch (e) {
@@ -1834,13 +1834,68 @@ async function requestSleep(t, base, value) {
 const PLAYER_COMMANDS = ['play', 'pause', 'play_pause', 'stop', 'next', 'prev', 'next_episode', 'prev_episode', 'volume_up', 'volume_down', 'volume', 'mute', 'unmute', 'mute_toggle',
     'from_start', 'live', 'seek', 'seek_to', 'sleep'];
 
+// Громкость — это громкость самого TV, поэтому «громче» должно работать и без плеера (смотрят YouTube, эфир, HDMI).
+const VOLUME_COMMANDS = ['volume_up', 'volume_down', 'volume', 'mute', 'unmute', 'mute_toggle'];
+
+/** Свежая громкость TV из HA: {volume: 0–100 | null, muted}. Интеграция опрашивает TV раз в ~10 с — сначала просим обновить. */
+async function haTvVolume(entity) {
+    await haService('homeassistant', 'update_entity', { entity_id: entity }).catch(e => log(e.message));
+    const res = await fetch('http://supervisor/core/api/states/' + entity, {
+        headers: { Authorization: `Bearer ${process.env.SUPERVISOR_TOKEN}` },
+        signal: AbortSignal.timeout(5000)
+    });
+    if (!res.ok) throw new Error(`HA ${entity}: HTTP ${res.status}`);
+    const a = (await res.json()).attributes || {};
+    return { volume: typeof a.volume_level === 'number' ? Math.round(a.volume_level * 100) : null, muted: !!a.is_volume_muted };
+}
+
+/** Команда громкости без плеера — через интеграцию Samsung Smart TV. Ответ как у плеера: {ok, value?, error?}. */
+async function tvVolumeCommand(t, command, value) {
+    const entity_id = t.media_player;
+    const num = value === undefined ? null : Number(value);
+    const step = num === null ? 1 : num;
+    const relative = command === 'volume_up' || command === 'volume_down';
+    if (relative && !(step > 0) || command === 'volume' && !(num !== null && num >= 0 && num <= 100)) return { ok: false, error: 'bad_value' };
+    const now = await haTvVolume(entity_id);
+    // volume_mute интеграции Samsung — нажатие KEY_MUTE, то есть переключатель: уже в нужном состоянии — не трогаем
+    const mute = async m => { if (now.muted !== m) await haService('media_player', 'volume_mute', { entity_id, is_volume_muted: m }); };
+    if (!relative && command !== 'volume') {
+        const m = command === 'mute_toggle' ? !now.muted : command === 'mute';
+        await mute(m);
+        return { ok: true, value: m };
+    }
+    if (now.muted) await mute(false);   // как в плеере: меняют громкость — звук должен появиться
+    if (now.volume === null) {
+        // TV не сообщает громкость (нет UPnP) — остаются только нажатия кнопок пульта
+        if (!relative) return { ok: false, error: 'tvaudiocontrol_unavailable' };
+        for (let i = 0; i < Math.min(step, 20); i++) await haService('media_player', command, { entity_id });
+        return { ok: true };
+    }
+    const target = Math.round(Math.max(0, Math.min(100, command === 'volume' ? num : now.volume + (command === 'volume_up' ? step : -step))));
+    await haService('media_player', 'volume_set', { entity_id, volume_level: target / 100 });
+    // интеграция пишет отказ TV только в журнал HA, а сервис отвечает успехом — поэтому проверяем
+    for (let i = 0; i < 3; i++) {
+        if ((await haTvVolume(entity_id)).volume === target) return { ok: true, value: target };
+        await sleep(400);
+    }
+    return { ok: false, error: 'tvaudiocontrol_unavailable' };
+}
+
 /** action: command — {command, value?, tv?}: пауза, громкость, следующий канал, открыть плеер, выключить TV. */
 async function requestCommand(msg) {
     const command = String(msg.command || '').trim().toLowerCase();
     if (command !== 'open' && command !== 'power_off' && !PLAYER_COMMANDS.includes(command)) {
         return { ok: false, error: 'unknown_command', command, message: tr('assist.unknownCommand', { command, list: 'open, power_off, ' + PLAYER_COMMANDS.join(', ') }) };
     }
-    const found = await resolveTv(msg.tv);
+    const isVolume = VOLUME_COMMANDS.includes(command);
+    let found = await resolveTv(msg.tv);
+    if (found.error === 'no_tv_on' && isVolume) {
+        // плеер нигде не запущен — берём телевизор, который просто включён
+        const states = await Promise.all(Object.values(tvs).map(async x => ({ t: x, on: await tvPowerState(x.ip, 1000) === 'on' })));
+        const on = states.filter(x => x.on).map(x => x.t);
+        if (on.length === 1) found = { tv: on[0] };
+        else if (on.length) found = { error: 'ambiguous_tv', tvs: found.tvs.filter(b => on.some(x => x.tv_id === b.tv_id)) };
+    }
     if (found.error) return Object.assign(tvError(found, msg.tv), { command });
     const t = found.tv;
     const base = { command, tv_id: t.tv_id, tv_name: t.name };
@@ -1857,9 +1912,13 @@ async function requestCommand(msg) {
         return Object.assign(base, { ok: true, message: tr('assist.powerOff', { tv: t.name }) });
     }
     if (command === 'sleep') return requestSleep(t, base, msg.value);
-    if (!tvOnline[t.tv_id]) return Object.assign(base, { ok: false, error: 'player_off', message: tr('assist.playerOff', { tv: t.name }) });
+    const online = tvOnline[t.tv_id];
+    if (!online && !isVolume) return Object.assign(base, { ok: false, error: 'player_off', message: tr('assist.playerOff', { tv: t.name }) });
+    if (!online && await tvPowerState(t.ip) !== 'on') return Object.assign(base, { ok: false, error: 'tv_off', message: tr('assist.tvOff', { tv: t.name }) });
+    if (!online && !t.media_player) return Object.assign(base, { ok: false, error: 'no_media_player', message: tr('assist.noMediaPlayer', { tv: t.name }) });
     const value = msg.value === '' || msg.value == null ? undefined : msg.value;
-    const r = await tvCommand(t, command, value);
+    const r = online ? await tvCommand(t, command, value)
+        : await tvVolumeCommand(t, command, value).catch(err => { log(`громкость ${t.tv_id}: ${err.message}`); return { ok: false, error: err.message }; });
     if (!r) return Object.assign(base, { ok: false, error: 'timeout', message: tr('assist.timeout') });
     if (!r.ok) {
         const channel = (tvState[t.tv_id] || {}).channel || '';
@@ -1870,7 +1929,7 @@ async function requestCommand(msg) {
                         : r.error === 'not_archive' ? tr('assist.notArchive') : tr('assist.error', { error: r.error })
         });
     }
-    const message = command.startsWith('volume') ? tr('mqtt.volume', { n: r.value })
+    const message = command.startsWith('volume') ? (r.value == null ? tr('assist.done') : tr('mqtt.volume', { n: r.value }))
         : command === 'mute_toggle' ? tr(r.value ? 'mqtt.muted' : 'mqtt.unmuted')
             : I18n.has('assist.cmd.' + command) ? tr('assist.cmd.' + command) : tr('assist.done');
     return Object.assign(base, { ok: true, value: r.value, message: tr('assist.onTv', { text: message, tv: t.name }) });

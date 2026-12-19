@@ -196,7 +196,7 @@ kinopoisk_key: 01234567-89ab-cdef-0123-456789abcdef
 - Для `channel` и `vod_play` выключенный телевизор включается (`KEY_POWER` через `remote.*`),
   плеер запускается, аддон ждёт его в сети (до ~1 мин).
 - Ответ — в `iptv/request/result`: `{request_id, action, ok, message, error?, …}`. `message` — готовая
-  фраза на языке аддона. Ошибки: `not_found`, `ambiguous_tv`, `tv_not_found`, `no_tv_on`, `player_off`,
+  фраза на языке аддона. Ошибки: `not_found`, `ambiguous_tv`, `tv_not_found`, `no_tv_on`, `player_off`, `tv_off`,
   `locked` (родительский контроль), `timeout`, `unknown_command`, `ambiguous` (несколько фильмов —
   выберите `choice`), `no_movie`, `no_titles`, `none_available`, `no_archive`, `no_epg`.
 - **Что считается просмотренным.** Аддон следит за состоянием плееров: фильм или сериал, который шёл

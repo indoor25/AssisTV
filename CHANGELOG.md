@@ -3,6 +3,12 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.10
+
+- Voice volume commands (`volume_up`, `volume_down`, `volume`, `mute`, `unmute`, `mute_toggle`) work when the player
+  is not running (YouTube, live TV, HDMI): the add-on changes the volume through the TV's `media_player`. With no TV
+  named and no player running, the TV that is switched on is used. A switched-off TV answers `tv_off`.
+
 ## Add-on 2.22.9
 
 - The card no longer uses `mqtt.publish` (Home Assistant allows it to administrators only): channel, volume,

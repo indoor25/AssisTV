@@ -521,6 +521,7 @@
         'assist.playerOffShort': '„{tv}“: der Player läuft nicht',
         'assist.playerOffAll': 'Der Player läuft gerade auf keinem Fernseher',
         'assist.playerOff': 'Der Player läuft auf dem Fernseher „{tv}“ nicht',
+        'assist.tvOff': 'Der Fernseher „{tv}“ ist ausgeschaltet',
         'assist.playerOpened': 'Der Player ist auf dem Fernseher „{tv}“ geöffnet',
         'assist.tvWaking': 'Der Fernseher „{tv}“ ist an, der Player öffnet sich in ein paar Sekunden',
         'assist.playerStartFailed': 'Der Player konnte auf dem Fernseher „{tv}“ nicht gestartet werden',

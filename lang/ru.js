@@ -521,6 +521,7 @@
         'assist.playerOffShort': '«{tv}»: плеер не запущен',
         'assist.playerOffAll': 'Плеер сейчас не запущен ни на одном телевизоре',
         'assist.playerOff': 'Плеер на телевизоре «{tv}» не запущен',
+        'assist.tvOff': 'Телевизор «{tv}» выключен',
         'assist.playerOpened': 'Плеер открыт на телевизоре «{tv}»',
         'assist.tvWaking': 'Телевизор «{tv}» включён, плеер откроется через несколько секунд',
         'assist.playerStartFailed': 'Не получилось запустить плеер на телевизоре «{tv}»',

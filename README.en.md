@@ -128,6 +128,9 @@ All examples with explanations are in **[docs/en/usage.md](docs/en/usage.md)**.
 Optional but nice: free **TMDB** and **Kinopoisk** keys (ratings and reviews) and an AI assistant in Home
 Assistant (voice and chat).
 
+> **LG TV (webOS)?** There is a community build for LG: the fork [larsoss/AssisTV](https://github.com/larsoss/AssisTV/tree/lg-webos)
+> (branch `lg-webos`). It is maintained by the fork's author and is not tested here — please ask about it there.
+
 ## Installation — step by step
 
 Follow the steps in order; each one is a separate guide:

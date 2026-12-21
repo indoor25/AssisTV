@@ -521,6 +521,7 @@
         'assist.playerOffShort': '“{tv}”: de speler draait niet',
         'assist.playerOffAll': 'De speler draait nu op geen enkele tv',
         'assist.playerOff': 'De speler draait niet op de tv “{tv}”',
+        'assist.tvOff': 'De tv “{tv}” staat uit',
         'assist.playerOpened': 'De speler is geopend op de tv “{tv}”',
         'assist.tvWaking': 'De tv “{tv}” staat aan, de speler opent over een paar seconden',
         'assist.playerStartFailed': 'De speler kon niet worden gestart op de tv “{tv}”',

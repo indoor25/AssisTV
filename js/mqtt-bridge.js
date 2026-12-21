@@ -113,15 +113,30 @@ const MqttBridge = (() => {
         channelsTimer = setTimeout(publishChannels, 3000);
     }
 
+    // Брокер не берёт большие сообщения (Mosquitto рвёт связь: «oversize packet»), а у провайдеров бывают
+    // десятки тысяч каналов: без логотипов, а если и так много — только первые каналы (truncated — сколько всего)
+    const CHANNELS_MAX_BYTES = 200 * 1024;
+
     function publishChannels() {
         const list = ChannelStore.getAll();
         if (!list.length || !T) return;
-        publish(T.channels, {
+        const msg = {
             updatedAt: Math.floor(Date.now() / 1000),
             playlist: handlers.getTvPlaylist ? handlers.getTvPlaylist() : null,
             // [имя, группа, логотип] — позиция в массиве = номер канала − 1
             channels: list.map(c => [c.name, c.group || '', c.logo || ''])
-        }, { retain: true });
+        };
+        let size = JSON.stringify(msg).length;
+        if (size > CHANNELS_MAX_BYTES) {
+            msg.channels = list.map(c => [c.name, c.group || '', '']);
+            size = JSON.stringify(msg).length;
+        }
+        if (size > CHANNELS_MAX_BYTES) {
+            const keep = Math.max(1, Math.floor(msg.channels.length * CHANNELS_MAX_BYTES / size * 0.95));
+            msg.channels = msg.channels.slice(0, keep);
+            msg.truncated = list.length;
+        }
+        publish(T.channels, msg, { retain: true });
     }
 
     /**

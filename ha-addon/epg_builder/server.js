@@ -82,8 +82,17 @@ const VOICE_RESULTS = 3;
 // родительский контроль (parental.js): PIN и группы меняются только через панель HA — ingress приходит с этого адреса; INGRESS_IP — для проверки на компьютере
 const INGRESS_IP = process.env.INGRESS_IP || '172.30.32.2';
 
+// Provider credentials must not end up in the add-on log (it is shown in the HA UI and pasted into bug reports):
+// ?username=…&password=… (Xtream get.php / xmltv.php), user:pass@host and /live|movie|series/<user>/<pass>/ in stream links.
+function redactSecrets(text) {
+    return String(text)
+        .replace(/([?&](?:username|user|password|pass|token|api_key|apikey)=)[^&\s"'<>]*/gi, '$1***')
+        .replace(/(\b[a-z][a-z0-9+.-]*:\/\/)[^\s\/@:]+:[^\s\/@]+@/gi, '$1***:***@')
+        .replace(/(\/(?:live|movie|series|timeshift)\/)[^\/\s]+\/[^\/\s]+\//gi, '$1***/***/');
+}
+
 function log(msg) {
-    console.log(`[${new Date().toISOString()}] ${msg}`);
+    console.log(`[${new Date().toISOString()}] ${redactSecrets(msg)}`);
 }
 
 function readJson(file) {

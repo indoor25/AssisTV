@@ -3,6 +3,16 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.11 / Player 1.4.11
+
+- **Dutch** (`nl`) interface language for the player, the add-on page, the HA card and Assist answers; the add-on
+  option `language` accepts `nl`, movie descriptions from TMDB come in Dutch (`nl-NL`). Thanks to @larsoss (#2).
+- Player: the retained `iptv/<tv_id>/channels` message stays under 200 KB. With tens of thousands of channels it was
+  several MB, Mosquitto dropped the TV ("oversize packet") and MQTT reconnected every ~20 s. Now the logos are left
+  out first, and if that is not enough, only the first channels are sent with `"truncated": <total>` (#3).
+- Add-on: provider user names and passwords no longer appear in the log — `username`/`password`/`token` in links,
+  `user:pass@` and `/live|movie|series/<user>/<pass>/` in stream links are replaced with `***` (#4).
+
 ## Add-on 2.22.10
 
 - Voice volume commands (`volume_up`, `volume_down`, `volume`, `mute`, `unmute`, `mute_toggle`) work when the player

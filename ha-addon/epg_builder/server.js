@@ -349,7 +349,8 @@ async function rebuild(force) {
         status.lastError = null;
     } catch (err) {
         status.lastError = { at: new Date().toISOString(), message: err.message };
-        log('ОШИБКА сборки: ' + (err.stack || err.message));
+        log('ОШИБКА сборки: ' + (err.stack || err.message) + `\nповтор через ${EPG_RETRY_MS / 60000} мин`);
+        epgRetryTimer = setTimeout(rebuild, EPG_RETRY_MS);
     } finally {
         finishBuild();
     }

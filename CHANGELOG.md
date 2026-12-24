@@ -3,6 +3,11 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.12
+
+- A connection dropped in the middle of a gzipped EPG download no longer crashes the add-on (with it down, the HA card
+  could not start the player). The previous guide stays in use and the download is retried in 30 minutes.
+
 ## Add-on 2.22.11 / Player 1.4.11
 
 - **Dutch** (`nl`) interface language for the player, the add-on page, the HA card and Assist answers; the add-on

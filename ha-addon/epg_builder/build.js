@@ -37,7 +37,7 @@ const fs = require('fs');
 const path = require('path');
 const zlib = require('zlib');
 const crypto = require('crypto');
-const { Readable } = require('stream');
+const { Readable, pipeline } = require('stream');
 
 function requireShared(name) {
     const local = path.join(__dirname, 'shared', name);
@@ -80,7 +80,9 @@ async function parseXmltvSource(url, { from, to, mapTitle, mapInfo }) {
         yield head;
         for (let r = await iterator.next(); !r.done; r = await iterator.next()) yield r.value;
     })());
-    stream = head[0] === 0x1f && head[1] === 0x8b ? rest.pipe(zlib.createGunzip()) : rest;
+    // pipeline, а не rest.pipe(): pipe не передаёт ошибку дальше, и обрыв соединения ронял весь аддон
+    // (Unhandled 'error' event). Так ошибка приходит в цикл ниже и становится обычной ошибкой сборки.
+    stream = head[0] === 0x1f && head[1] === 0x8b ? pipeline(rest, zlib.createGunzip(), () => {}) : rest;
 
     stream.setEncoding('utf8'); // StringDecoder корректно склеивает UTF-8, разрезанный между чанками
     for await (const chunk of stream) parser.push(chunk);

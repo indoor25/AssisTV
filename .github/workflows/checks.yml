@@ -23,6 +23,8 @@ jobs:
         run: node tools/channel-match-test.js
       - name: TV guide
         run: node tools/guide-test.js
+      - name: EPG download interrupted
+        run: node tools/epg-abort-test.js
       - name: Movie sources and plugins
         run: node tools/vod-sources-test.js
       - name: Watch later

@@ -3,6 +3,13 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.15
+
+- HA card: an "EPG" button on every channel tile with a TV guide, with or without an archive. It unfolds the guide for
+  the next 24 hours below the tile and does not switch the channel (#5). One guide is open at a time.
+- The archive opened from the "A 7" badge now unfolds in the same panel below the tile instead of at the top of the card.
+- The badges have a larger tap area, so a miss no longer switches the channel.
+
 ## Add-on 2.22.14
 
 - Turning a TV on right after turning it off no longer takes ~25 s: Home Assistant drops every remote key for 15 s after

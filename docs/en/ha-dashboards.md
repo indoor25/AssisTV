@@ -48,6 +48,9 @@ dashboard's YAML (✏️ → ⋮ → "Raw configuration editor") with `tv_id` re
 - **archive**: "From the start" (the show from its beginning), "Archive" (the list of the channel's shows
   for the archive days — tap one and it plays on the TV), during a recording — ∓1 minute and "Live"; the
   "A 7" badge on a tile opens that channel's archive;
+- **TV guide**: the "EPG" button on a tile unfolds the channel's guide for the next 24 hours right below it; the
+  TV keeps playing what it plays. Only one guide is open at a time: tap another channel and the previous one
+  closes. If the channel has an archive, the same panel switches between the guide and the archive;
 - the playlist buttons switch the card's view: "TV" — channels, "Movies and series" — movies. Nothing
   changes on the TV, watching is not interrupted;
 - **movies**: the favourites row, search, a movie card with ratings (`★ 7.8 KP`, `★ 7.3 TMDB`) and genres,

@@ -37,7 +37,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
-const { buildPlaylists, assemblePlaylists, archiveProgrammes, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG } = require('./build');
+const { buildPlaylists, assemblePlaylists, archiveProgrammes, upcomingProgrammes, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG } = require('./build');
 const card = require('./card-data');
 const { createVod, parseQuality, cleanTitle } = require('./vod');
 const { createTmdb } = require('./tmdb');
@@ -1674,7 +1674,8 @@ function lockedReply(channel, msg) {
 
 /**
  * action: archive_guide — {query: канал, tv, pin?}: передачи канала за дни архива (включая ту, что идёт) — карточка
- * показывает их списком. → {ok, channel, days, now, programmes: [[start, stop, title]]}; архива нет — days 0.
+ * показывает их списком. → {ok, channel, days, now, programmes: [[start, stop, title]], ahead: [то же]};
+ * архива нет — days 0. ahead — программа на GUIDE_HOURS вперёд с идущей передачи, есть у любого канала с EPG.
  */
 async function requestArchiveGuide(msg) {
     const found = await resolveTv(msg.tv);
@@ -1688,7 +1689,8 @@ async function requestArchiveGuide(msg) {
     const epgId = data.match[channel.name] || null;
     return {
         ok: true, channel: channel.name, days, now: Math.floor(Date.now() / 1000),
-        programmes: days && epgId ? archiveProgrammes(epgCache, epgId, days) : []
+        programmes: days && epgId ? archiveProgrammes(epgCache, epgId, days) : [],
+        ahead: epgId ? upcomingProgrammes(epgCache, epgId, GUIDE_HOURS) : []
     };
 }
 
@@ -1977,7 +1979,7 @@ async function requestCommand(msg) {
  *   action: guide {query?, tv?} — программа канала на сутки вперёд (requestGuide)
  *   action: guide_search {query, channel?, day?} — поиск передач по всем каналам; remind {ref | query, channel?, day?} —
  *           напомнить за 5 минут до начала; reminders — список; remind_cancel {query?} — убрать
- *   action: archive_guide {query: канал, tv} — передачи канала за дни архива (карточка HA);
+ *   action: archive_guide {query: канал, tv} — передачи канала за дни архива и программа на сутки вперёд (карточка HA);
  *           archive {query: канал, start?, tv} — включить запись с момента start (без start — текущая передача с начала)
  *   action: tonight {day?, from?, to?} — что будет вечером на каналах, которые в доме смотрят (requestTonight);
  *           move {to?, from?, keep?} — продолжить то, что идёт, на другом телевизоре с того же места (requestMove)

@@ -109,7 +109,11 @@
     .arch-time { flex: none; font-variant-numeric: tabular-nums; color: var(--secondary-text-color); }
     .arch-title { flex: 1; min-width: 0; }
     .arch-now { flex: none; font-size: 11px; font-weight: 700; color: var(--primary-color); }
-    .tile .archive { cursor: pointer; }
+    .arch-tab { flex: none; padding: 4px 10px; border-radius: 999px; font-size: 12px; color: var(--secondary-text-color); border: 1px solid var(--divider-color, rgba(0,0,0,.12)); }
+    .arch-tab.active { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
+    .arch-head b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .arch-item.live .arch-title { font-weight: 600; }
+    .arch-panel.in-grid { grid-column: 1 / -1; min-width: 0; border: 2px solid var(--primary-color); scroll-margin: 150px 0 96px; }
     .np-name { font-size: 20px; font-weight: 600; line-height: 1.25; margin-top: 4px; overflow: hidden;
         display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow-wrap: anywhere; }
     .np-num { color: var(--secondary-text-color); font-weight: 500; margin-right: 8px; }
@@ -178,7 +182,7 @@
     .chips button.active { background: var(--primary-color); border-color: var(--primary-color); color: var(--text-primary-color, #fff); }
     .chips small { opacity: .7; margin-left: 4px; }
 
-    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 8px; grid-auto-flow: dense; }
     .tile { display: flex; gap: 10px; align-items: center; text-align: left; padding: 8px; border-radius: 14px; min-width: 0;
         background: var(--secondary-background-color, #f5f5f5); border: 2px solid transparent; }
     .tile:hover { border-color: var(--divider-color, rgba(0,0,0,.12)); }
@@ -190,11 +194,18 @@
     .t-body { min-width: 0; flex: 1; }
     .t-top { display: flex; align-items: center; gap: 6px; min-width: 0; }
     .t-name { font-weight: 600; font-size: 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; flex: 0 1 auto; }
-    /* метка архива — всегда в правом верхнем углу плитки, как бы ни было длинно название */
+    /* метки архива и программы — столбик у правого края плитки; нажимается вся половина столбика, а не
+       только сама метка: промах мимо неё переключил бы канал на телевизоре */
     .tile { position: relative; }
-    .tile.has-arch .t-top { padding-right: 24px; }
-    .archive { position: absolute; top: 5px; right: 6px; font-size: 11px; font-weight: 700; line-height: 1; padding: 2px 5px; border-radius: 5px;
-        background: var(--warning-color, #ffa000); color: #fff; }
+    .tile.has-side { padding-right: 46px; }
+    .t-side { position: absolute; top: 0; right: 0; bottom: 0; width: 46px; display: flex; flex-direction: column; }
+    .t-side > span { flex: 1; display: grid; place-items: center; cursor: pointer; }
+    .t-side > span:only-child { grid-template-rows: 1fr 1fr; }   /* одна метка — на своём месте: «А7» вверху, «EPG» внизу */
+    .t-side .epg:only-child i { grid-row: 2; }
+    .t-side i { font-style: normal; font-size: 11px; font-weight: 700; line-height: 1; padding: 3px 0; width: 32px; text-align: center; border-radius: 5px; }
+    .t-side .archive i { background: var(--warning-color, #ffa000); color: #fff; }
+    .t-side .epg i { background: var(--card-background-color, #fff); color: var(--primary-color); box-shadow: inset 0 0 0 1px var(--primary-color); }
+    .t-side .open i { background: var(--primary-color); color: var(--text-primary-color, #fff); }
     .t-num { color: var(--secondary-text-color); font-weight: 500; margin-right: 6px; font-variant-numeric: tabular-nums; }
     .t-prog { font-size: 12px; color: var(--secondary-text-color); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 2px; min-height: 15px; }
     .t-bar { height: 3px; border-radius: 2px; background: var(--divider-color, rgba(0,0,0,.1)); margin-top: 5px; overflow: hidden; }
@@ -466,9 +477,9 @@
                 if (e.target.closest('[data-vodclose]')) { this.$('vodDetail').hidden = true; this._vodDetail = null; return; }
                 const arch = e.target.closest('[data-arch]');
                 if (arch) return this._archAction(arch.dataset.arch, arch);
-                // метка «А7» на плитке — архив этого канала, а не переключение на него
-                const badge = e.target.closest('.tile .archive');
-                if (badge) return this._openArchive(this._data.channels[+badge.closest('.tile').dataset.i][0]);
+                // метки «А7» и «EPG» на плитке — архив и программа этого канала, а не переключение на него
+                const badge = e.target.closest('[data-tguide]');
+                if (badge) return this._openGuide(this._data.channels[+badge.closest('.tile').dataset.i][0], badge.dataset.tguide, true);
                 const cmd = e.target.closest('[data-cmd]');
                 if (cmd) {
                     return this._command(cmd.dataset.cmd);
@@ -1125,11 +1136,12 @@
 
         /** Кнопки строки архива: с начала, ∓1 мин, эфир — прямо телевизору; «Архив» — список передач из аддона. */
         _archAction(name, el) {
-            if (name === 'close') { this.$('archPanel').hidden = true; this._arch = null; return; }
+            if (name === 'close') return this._closeGuide();
+            if (name === 'tab') { this._arch.mode = el.dataset.mode; return this._renderGuide(); }
             if (name === 'play') return this._playArchive(+el.dataset.start, el);
             if (name === 'guide') {
-                if (this._arch && !this.$('archPanel').hidden) { this.$('archPanel').hidden = true; this._arch = null; return; }
-                return this._openArchive(this._curChannel);
+                if (this._arch && !this._arch.inTile) return this._closeGuide();
+                return this._openGuide(this._curChannel, 'archive', false);
             }
             if (name === 'start') { this._command('from_start'); return this._toast(_t('card.fromStart')); }
             if (name === 'live') { this._command('live'); return this._toast(_t('player.live')); }
@@ -1137,50 +1149,113 @@
             if (name === 'fwd') return this._command('seek 60');
         }
 
-        /** Список передач канала за дни архива (аддон: action archive_guide) — свежие сверху. */
-        async _openArchive(channel) {
+        /**
+         * Программа и архив канала — одна панель с двумя списками (аддон: action archive_guide отдаёт оба).
+         * mode: 'guide' — с идущей передачи на сутки вперёд, 'archive' — прошедшие, свежие сверху.
+         * inTile — панель раскрывается в списке каналов под плиткой, иначе — в блоке плеера.
+         * Открыта всегда одна: другой канал закрывает прежнюю, повторное нажатие той же метки — закрывает эту.
+         */
+        async _openGuide(channel, mode, inTile) {
             if (!channel) return;
-            const panel = this.$('archPanel');
+            const old = this._arch;
+            if (old && old.channel === channel && old.inTile === inTile) {
+                if (old.mode === mode) return this._closeGuide();
+                old.mode = mode;
+                return this._renderGuide();
+            }
             const c = this._data.channels.find(x => x[0] === channel);
             if (c && this._isProtected(c) && !this._pin) return this._toast(_t('card.channelLocked'));
-            this._arch = { channel, list: null };
-            panel.hidden = false;
-            panel.innerHTML = `<div class="arch-head"><b>${esc(channel)}</b><span class="spacer"></span>
-                <button class="icon-btn" data-arch="close"><ha-icon icon="mdi:close"></ha-icon></button></div>
-                <div class="arch-msg">${esc(_t('epg.loadingArchive'))}</div>`;
+            this._closeGuide();
+            const a = this._arch = { channel, mode, inTile, days: this._archDays(channel), past: null, ahead: null, error: '' };
+            if (inTile) {
+                a.el = document.createElement('div');
+                a.el.className = 'arch-panel in-grid';
+                this._placeGuide();
+            } else {
+                a.el = this.$('archPanel');
+                a.el.hidden = false;
+            }
+            this._renderGuide();
             try {
                 const r = await this._rpc('iptv/card/request', { action: 'archive_guide', query: channel, tv: this._tvId, pin: this._pin || undefined });
-                if (!this._arch || this._arch.channel !== channel) return;   // уже открыли другой или закрыли
                 if (!r.ok) throw new Error(r.message || r.error);
-                this._arch.list = r.programmes || [];
-                this._arch.days = r.days;
-                this._renderArchive();
+                a.past = r.programmes || [];
+                a.ahead = r.ahead || [];
+                a.days = r.days || 0;
             } catch (err) {
-                if (!this._arch || this._arch.channel !== channel) return;
-                panel.querySelector('.arch-msg').textContent = /unauthorized|admin/i.test(err.message || '') ? this._mqttErrorText(err) : (err.message || String(err));
+                a.error = /unauthorized|admin/i.test(err.message || '') ? this._mqttErrorText(err) : (err.message || String(err));
             }
+            if (this._arch === a) this._renderGuide();   // иначе уже открыли другой канал или закрыли
         }
 
-        _renderArchive() {
-            const panel = this.$('archPanel');
+        _closeGuide() {
             const a = this._arch;
-            if (!a || !a.list) return;
+            this._arch = null;
+            if (!a) return;
+            if (a.inTile) a.el.remove();
+            else { a.el.hidden = true; a.el.innerHTML = ''; }
+            this._markGuide();
+        }
+
+        /**
+         * Панель — сразу после плитки канала, на всю ширину сетки; пустое место в ряду сетка заполняет
+         * следующими плитками (grid-auto-flow: dense). После перерисовки списка ставит панель обратно.
+         */
+        _placeGuide() {
+            const a = this._arch;
+            if (!a || !a.inTile || a.el.isConnected) return;
+            const i = this._data.channels.findIndex(x => x[0] === a.channel);
+            const tile = this.$('grid').querySelector(`.tile[data-i="${i}"]`);
+            if (!tile) return;
+            tile.after(a.el);
+            const list = a.el.querySelector('.arch-list');
+            if (list) list.scrollTop = a.scroll || 0;
+            this._markGuide();
+        }
+
+        /** Подсветить метку, чей список сейчас открыт. */
+        _markGuide() {
+            const a = this._arch && this._arch.inTile ? this._arch : null;
+            this.$('grid').querySelectorAll('.t-side').forEach(s => {
+                const tile = s.closest('.tile');
+                const on = !!a && this._data.channels[+tile.dataset.i][0] === a.channel;
+                s.querySelectorAll('[data-tguide]').forEach(b => b.classList.toggle('open', on && b.dataset.tguide === a.mode));
+            });
+        }
+
+        _renderGuide() {
+            const a = this._arch;
+            if (!a) return;
             const now = Date.now() / 1000;
-            let day = '';
-            let html = '';
-            // свежие сверху: чаще всего ищут то, что шло только что или вчера вечером
-            for (let i = a.list.length - 1; i >= 0; i--) {
-                const [start, stop, title] = a.list[i];
-                const d = new Date(start * 1000).toLocaleDateString(I18n.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
-                if (d !== day) { day = d; html += `<div class="arch-day">${esc(d)}</div>`; }
-                const live = start <= now && now < stop;
-                html += `<button class="arch-item${live ? ' live' : ''}" data-arch="play" data-start="${start}">
-                    <span class="arch-time">${hhmm(start)}</span><span class="arch-title">${esc(title)}</span>
-                    ${live ? `<span class="arch-now">${esc(_t('card.archNow'))}</span>` : ''}</button>`;
+            const past = a.mode === 'archive';
+            const src = past ? a.past : a.ahead;
+            let body;
+            if (a.error) body = `<div class="arch-msg">${esc(a.error)}</div>`;
+            else if (!src) body = `<div class="arch-msg">${esc(_t(past ? 'epg.loadingArchive' : 'card.guideLoading'))}</div>`;
+            else if (!src.length) body = `<div class="arch-msg">${esc(_t(past && !a.days ? 'card.archNone' : 'epg.empty'))}</div>`;
+            else {
+                let day = '';
+                // архив — свежие сверху: чаще всего ищут то, что шло только что или вчера вечером
+                body = (past ? src.slice().reverse() : src).map(([start, stop, title]) => {
+                    const d = new Date(start * 1000).toLocaleDateString(I18n.locale(), { weekday: 'long', day: 'numeric', month: 'long' });
+                    const head = d !== day ? `<div class="arch-day">${esc(d)}</div>` : '';
+                    day = d;
+                    const live = start <= now && now < stop;
+                    // будущую передачу включить нельзя — в программе строки не нажимаются
+                    const tag = past ? 'button' : 'div';
+                    return `${head}<${tag} class="arch-item${live ? ' live' : ''}"${past ? ` data-arch="play" data-start="${start}"` : ''}>
+                        <span class="arch-time">${hhmm(start)}</span><span class="arch-title">${esc(title)}</span>
+                        ${live ? `<span class="arch-now">${esc(_t('card.archNow'))}</span>` : ''}</${tag}>`;
+                }).join('');
+                body = `<div class="arch-list ha-scrollbar">${body}</div>`;
             }
-            panel.innerHTML = `<div class="arch-head"><b>${esc(a.channel)}</b><span class="arch-sub">${esc(_t('card.archiveDays', { days: a.days || 0 }))}</span>
-                <span class="spacer"></span><button class="icon-btn" data-arch="close"><ha-icon icon="mdi:close"></ha-icon></button></div>
-                ${html ? `<div class="arch-list ha-scrollbar">${html}</div>` : `<div class="arch-msg">${esc(_t(a.days ? 'epg.empty' : 'card.archNone'))}</div>`}`;
+            const tab = (mode, text) => `<button class="arch-tab${a.mode === mode ? ' active' : ''}" data-arch="tab" data-mode="${mode}">${esc(text)}</button>`;
+            a.el.innerHTML = `<div class="arch-head"><b>${esc(a.channel)}</b><span class="spacer"></span>
+                ${a.days ? tab('guide', _t('card.guide')) + tab('archive', _t('card.archiveDays', { days: a.days })) : ''}
+                <button class="icon-btn" data-arch="close"><ha-icon icon="mdi:close"></ha-icon></button></div>${body}`;
+            this._markGuide();
+            // закрылась панель выше или список вырос — плитка с панелью остаётся на экране
+            if (a.inTile && a.el.isConnected) a.el.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
         }
 
         /** Включить запись передачи на телевизоре (аддон включит TV и плеер, если надо). */
@@ -1498,6 +1573,11 @@
             this._renderChips();   // при поиске ни одна группа не подсвечена
             this._list = this._computeList();
             this._shown = 0;
+            // список сменился (группа, поиск, PIN) и канала с открытой программой в нём нет — закрыть её
+            const a = this._arch;
+            if (a && a.inTile && !this._list.some(i => this._data.channels[i][0] === a.channel)) this._closeGuide();
+            const guideList = this._arch && this._arch.inTile && this._arch.el.isConnected && this._arch.el.querySelector('.arch-list');
+            if (guideList) this._arch.scroll = guideList.scrollTop;   // вынутый из страницы список забывает прокрутку
             this.$('grid').innerHTML = '';
             const empty = this.$('empty');
             const locked = !q && this._groupLocked(this._group);
@@ -1512,6 +1592,7 @@
             const part = this._list.slice(this._shown, this._shown + PAGE);
             this.$('grid').insertAdjacentHTML('beforeend', part.map(i => this._tileHtml(i)).join(''));
             this._shown += part.length;
+            this._placeGuide();
             // IntersectionObserver сообщает только о СМЕНЕ видимости: если после порции плиток низ
             // списка всё ещё в зоне догрузки, нового события не будет и список «застрянет» на 60
             // плитках (так и было в HA). Переподписка заставляет его заново прислать текущее состояние.
@@ -1556,11 +1637,13 @@
             const logo = c[2]
                 ? `<img src="${esc(c[2])}" alt="" loading="lazy" decoding="async">`
                 : ini;
-            return `<button class="tile${c[0] === this._curChannel ? ' active' : ''}${c[4] ? ' has-arch' : ''}" data-i="${i}" title="${esc(c[0])}">
-                ${c[4] ? `<span class="archive" title="${esc(_t('card.archiveDays', { days: c[4] }))}">${esc(_t('archive.badge', { days: c[4] }))}</span>` : ''}
+            const hasEpg = !!(c[3] && (this._data.programmes[c[3]] || []).length);
+            const side = (c[4] ? `<span class="archive" data-tguide="archive" title="${esc(_t('card.archiveDays', { days: c[4] }))}"><i>${esc(_t('archive.badge', { days: c[4] }))}</i></span>` : '') +
+                (hasEpg ? `<span class="epg" data-tguide="guide" title="${esc(_t('card.guideTitle'))}"><i>EPG</i></span>` : '');
+            return `<button class="tile${c[0] === this._curChannel ? ' active' : ''}${side ? ' has-side' : ''}" data-i="${i}" title="${esc(c[0])}">
                 <div class="t-logo" data-initials="${ini}">${logo}</div>
                 <div class="t-body"><div class="t-top"><div class="t-name"><span class="t-num">${i + 1}</span>${esc(c[0])}</div></div>
-                <div class="t-extra">${this._progHtml(c)}</div></div></button>`;
+                <div class="t-extra">${this._progHtml(c)}</div></div>${side ? `<div class="t-side">${side}</div>` : ''}</button>`;
         }
 
         _markActive() {

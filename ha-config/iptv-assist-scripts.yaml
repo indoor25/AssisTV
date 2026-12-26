@@ -369,7 +369,8 @@ iptv_player_control:
     stop — stop; next / prev — next / previous channel (or episode during a series); volume_up /
     volume_down — louder / quieter (value — by how much, default 1, "a bit louder" — 3, "much louder" — 10);
     volume — set volume to exactly value (0–100); mute / unmute — sound off / on; open — turn the TV on and
-    open the player; power_off — turn the TV off now.
+    open the player; power_off — turn the TV off now, whatever is on it (YouTube, HDMI); call it
+    right away, do not check the state first: already_off in the result means the TV was already off.
     from_start — play what is on now from its beginning ("from the start", "start over": the current programme
     from the channel archive, or the movie from zero); live — leave the archive and go back to live TV;
     seek — rewind or fast-forward a movie or an archive recording by value seconds (negative — back);

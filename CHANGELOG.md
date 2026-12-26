@@ -3,6 +3,12 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.13
+
+- "Turn the TV off" works when the player is not running (YouTube, HDMI): Assist took "the player is not running" for
+  "the TV is off". `status` now reports the real power state (`tv_on`), `power_off` and `sleep` without a TV name pick
+  the TV that is on, and `power_off` on a TV that is already off no longer presses the power key (`already_off`).
+
 ## Add-on 2.22.12
 
 - A connection dropped in the middle of a gzipped EPG download no longer crashes the add-on (with it down, the HA card

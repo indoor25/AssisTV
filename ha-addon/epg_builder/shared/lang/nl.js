@@ -518,7 +518,7 @@
         'assist.state.paused': 'gepauzeerd',
         'assist.state.stopped': 'gestopt',
         'assist.state.buffering': 'laden',
-        'assist.playerOffShort': '“{tv}”: de speler draait niet',
+        'assist.playerOffTvOn': 'De tv “{tv}” staat aan, de speler draait niet (er staat iets anders op)',
         'assist.playerOffAll': 'De speler draait nu op geen enkele tv',
         'assist.playerOff': 'De speler draait niet op de tv “{tv}”',
         'assist.tvOff': 'De tv “{tv}” staat uit',

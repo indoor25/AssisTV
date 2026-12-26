@@ -518,7 +518,7 @@
         'assist.state.paused': 'paused',
         'assist.state.stopped': 'stopped',
         'assist.state.buffering': 'loading',
-        'assist.playerOffShort': '“{tv}”: the player is not running',
+        'assist.playerOffTvOn': 'The TV “{tv}” is on, the player is not running (something else is on)',
         'assist.playerOffAll': 'The player is not running on any TV right now',
         'assist.playerOff': 'The player is not running on the TV “{tv}”',
         'assist.tvOff': 'The TV “{tv}” is off',

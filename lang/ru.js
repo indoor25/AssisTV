@@ -518,7 +518,7 @@
         'assist.state.paused': 'на паузе',
         'assist.state.stopped': 'остановлено',
         'assist.state.buffering': 'загружается',
-        'assist.playerOffShort': '«{tv}»: плеер не запущен',
+        'assist.playerOffTvOn': 'Телевизор «{tv}» включён, плеер не запущен (смотрят что-то другое)',
         'assist.playerOffAll': 'Плеер сейчас не запущен ни на одном телевизоре',
         'assist.playerOff': 'Плеер на телевизоре «{tv}» не запущен',
         'assist.tvOff': 'Телевизор «{tv}» выключен',

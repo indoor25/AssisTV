@@ -25,6 +25,8 @@ jobs:
         run: node tools/guide-test.js
       - name: EPG download interrupted
         run: node tools/epg-abort-test.js
+      - name: TV power commands
+        run: node tools/tv-power-test.js
       - name: Movie sources and plugins
         run: node tools/vod-sources-test.js
       - name: Watch later

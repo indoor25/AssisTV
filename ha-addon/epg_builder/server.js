@@ -747,6 +747,12 @@ async function tvPowerState(host, timeout = 4000) {
     }
 }
 
+/** Включён ли сам телевизор (не плеер). Молчание переспрашиваем: один потерянный ответ — ещё не «выключен». */
+async function tvIsOn(t) {
+    const host = (tvTarget(t.tv_id) || {}).host || t.ip;
+    return (await tvPowerState(host, 2000) || await tvPowerState(host, 2000)) === 'on';
+}
+
 async function haService(domain, service, data) {
     const res = await fetch(`http://supervisor/core/api/services/${domain}/${service}`, {
         method: 'POST',
@@ -1313,10 +1319,12 @@ const whenLabel = iso => {
 const hhmm = sec => new Date(sec * 1000).toLocaleTimeString(I18n.locale(), { hour: '2-digit', minute: '2-digit', timeZone: process.env.TZ || undefined });
 
 /** Что играет на телевизоре — одной фразой и полями. */
-function tvStatus(t, area) {
+function tvStatus(t, area, on) {
     const s = tvState[t.tv_id];
     const out = { tv_id: t.tv_id, name: t.name, area: area || '', online: !!tvOnline[t.tv_id] };
-    if (!out.online || !s) return Object.assign(out, { text: tr('assist.playerOffShort', { tv: t.name }) });
+    // «плеер не запущен» ассистент понимал как «телевизор выключен» — говорим про питание прямо (tv_on)
+    if (!out.online || !s) return Object.assign(out, { tv_on: on, text: tr(on ? 'assist.playerOffTvOn' : 'assist.tvOff', { tv: t.name }) });
+    out.tv_on = true;
     Object.assign(out, {
         state: s.state, channel: s.channel, number: s.number, group: s.group, playlist: s.playlist,
         programme: s.programme, programme_start: s.programme_start, programme_stop: s.programme_stop,
@@ -1333,7 +1341,7 @@ function tvStatus(t, area) {
     return Object.assign(out, { text: tr('assist.status', { tv: t.name, what, extra: extra ? ' — ' + extra : '' }) });
 }
 
-/** action: status — что идёт на указанном телевизоре, а без tv — на всех, где плеер запущен. */
+/** action: status — что идёт на указанном телевизоре, а без tv — на всех включённых (плеер не запущен — так и скажем). */
 async function requestStatus(msg) {
     const areas = await tvAreas();
     let list;
@@ -1342,12 +1350,14 @@ async function requestStatus(msg) {
         if (found.error) return tvError(found, msg.tv);
         list = [found.tv];
     } else {
-        list = Object.values(tvs).filter(t => tvOnline[t.tv_id]);
-        if (!list.length) {
-            return { ok: true, tvs: Object.values(tvs).map(t => tvStatus(t, areas[t.tv_id])), message: tr('assist.playerOffAll') };
-        }
+        list = Object.values(tvs);
     }
-    const res = list.map(t => tvStatus(t, areas[t.tv_id]));
+    let res = await Promise.all(list.map(async t => tvStatus(t, areas[t.tv_id], !!tvOnline[t.tv_id] || await tvIsOn(t))));
+    if (!String(msg.tv || '').trim()) {
+        const on = res.filter(x => x.tv_on);
+        if (!on.length) return { ok: true, tvs: res, message: tr('assist.playerOffAll') };
+        res = on;
+    }
     return { ok: true, tvs: res, message: res.map(x => x.text).join('. ') };
 }
 
@@ -1799,6 +1809,8 @@ async function requestMove(msg) {
 /** Выключить телевизор (интеграция Samsung Smart TV в HA). */
 async function tvPowerOff(t) {
     if (!t.media_player) return { ok: false, error: 'no_media_player' };
+    // turn_off у Samsung — нажатие KEY_POWER, то есть переключатель: выключенный TV он может включить
+    if (!await tvIsOn(t)) return { ok: true, already: true };
     // Другим аддонам (Лиза): TV гаснет — ответ «выключила» говорить не на нём. HA и сам TV узнают об этом на секунды позже.
     if (mqttClient) mqttClient.publish('iptv/tv_off', JSON.stringify({ tv_id: t.tv_id, host: (tvTarget(t.tv_id) || {}).host || '', at: Date.now() }));
     await haService('media_player', 'turn_off', { entity_id: t.media_player });
@@ -1899,9 +1911,9 @@ async function requestCommand(msg) {
     }
     const isVolume = VOLUME_COMMANDS.includes(command);
     let found = await resolveTv(msg.tv);
-    if (found.error === 'no_tv_on' && isVolume) {
+    if (found.error === 'no_tv_on' && (isVolume || command === 'power_off' || command === 'sleep')) {
         // плеер нигде не запущен — берём телевизор, который просто включён
-        const states = await Promise.all(Object.values(tvs).map(async x => ({ t: x, on: await tvPowerState(x.ip, 1000) === 'on' })));
+        const states = await Promise.all(Object.values(tvs).map(async x => ({ t: x, on: await tvIsOn(x) })));
         const on = states.filter(x => x.on).map(x => x.t);
         if (on.length === 1) found = { tv: on[0] };
         else if (on.length) found = { error: 'ambiguous_tv', tvs: found.tvs.filter(b => on.some(x => x.tv_id === b.tv_id)) };
@@ -1919,7 +1931,7 @@ async function requestCommand(msg) {
         setAddonSleep(t, 0);
         const off = await tvPowerOff(t);
         if (!off.ok) return Object.assign(base, { ok: false, error: off.error, message: tr('assist.noMediaPlayer', { tv: t.name }) });
-        return Object.assign(base, { ok: true, message: tr('assist.powerOff', { tv: t.name }) });
+        return Object.assign(base, { ok: true, already_off: off.already, message: tr(off.already ? 'assist.tvOff' : 'assist.powerOff', { tv: t.name }) });
     }
     if (command === 'sleep') return requestSleep(t, base, msg.value);
     const online = tvOnline[t.tv_id];

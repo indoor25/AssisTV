@@ -3,6 +3,12 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.22.14
+
+- Turning a TV on right after turning it off no longer takes ~25 s: Home Assistant drops every remote key for 15 s after
+  `media_player.turn_off`, so the add-on now presses the power key through the `remote` entity (except The Frame).
+- A TV that dropped off the network gets the power key as soon as Wake-on-LAN brings it back.
+
 ## Add-on 2.22.13
 
 - "Turn the TV off" works when the player is not running (YouTube, HDMI): Assist took "the player is not running" for

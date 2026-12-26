@@ -14,11 +14,12 @@ const ctx = {
     tvPowerState: async host => power[host], tvTarget: id => ({ host: id }), tvAreas: async () => ({ a: 'Зал', b: 'Спальня' }),
     wordsMatch: (q, n) => (n || '').toLowerCase().includes(q.toLowerCase()) ? 1 : 0,
     haService: async (d, s, x) => { calls.push(d + '.' + s + ' ' + x.entity_id); },
+    powerBusy: new Set(), powerOffAt: {}, sleep: async () => {}, setTimeout: () => 0, Date,
     setAddonSleep: (t, n) => calls.push('sleep ' + t.tv_id + ' ' + n),
     tr: key => key, I18n: { has: () => false }, tvError: f => ({ ok: false, error: f.error }), log: () => {}
 };
 vm.createContext(ctx);
-vm.runInContext(list + ['tvIsOn', 'resolveTv', 'tvStatus', 'requestStatus', 'tvPowerOff', 'requestSleep', 'requestCommand'].map(fn).join(''), ctx);
+vm.runInContext(list + ['tvPowerOn', 'tvIsOn', 'resolveTv', 'tvStatus', 'requestStatus', 'tvPowerOff', 'requestSleep', 'requestCommand'].map(fn).join(''), ctx);
 for (const [id, name] of [['a', 'Телевизор зал'], ['b', 'Телевизор спальня']]) ctx.tvs[id] = { tv_id: id, name, ip: id, media_player: 'media_player.' + id };
 
 let n = 0;
@@ -49,5 +50,23 @@ const cmd = (command, tv, value) => { calls.length = 0; return ctx.requestComman
     r = await cmd('power_off');
     ok(r.error === 'no_tv_on', 'все выключены');
     ok((await ctx.requestStatus({})).message === 'assist.playerOffAll', 'статус: все выключены');
+    // TV с пультом: выключаем KEY_POWER через remote (после turn_off HA 15 с глотает кнопки), The Frame — turn_off
+    Object.assign(power, { a: 'on', b: 'standby' });
+    ctx.tvTarget = id => ({ host: id, player: 'media_player.' + id, remote: 'remote.' + id });
+    r = await cmd('power_off', 'зал');
+    ok(r.ok && calls.includes('remote.send_command remote.a') && !calls.some(c => c.includes('turn_off')), 'выключить через remote');
+    // PowerState ещё «on» после выключения — включение ждёт standby и жмёт KEY_POWER, а не отвечает «уже включён»
+    let t = 0;
+    const seq = list => { t = 0; ctx.tvPowerState = async () => list[Math.min(t++, list.length - 1)]; };
+    seq(['on', 'on', 'standby', 'standby', 'on']); calls.length = 0;
+    r = await ctx.tvPowerOn(ctx.tvTarget('a'));
+    ok(r.ok && calls.filter(c => c === 'remote.send_command remote.a').length === 1, 'включить сразу после выключения');
+    // пропал из сети: Wake-on-LAN, ожил — сразу одно нажатие KEY_POWER
+    ctx.powerOffAt.a = 0; seq([null, null, 'standby', 'standby', 'on']); calls.length = 0;
+    r = await ctx.tvPowerOn(ctx.tvTarget('a'));
+    ok(r.ok && calls.join() === 'media_player.turn_on media_player.a,remote.send_command remote.a', 'разбудить по сети: ' + calls);
+    ctx.tvPowerState = async host => power[host]; ctx.tvs.a.model = 'QE55LS03DAUXXN';
+    r = await cmd('power_off', 'зал');
+    ok(r.ok && calls.includes('media_player.turn_off media_player.a'), 'The Frame — turn_off');
     console.log(`tv-power: ${n} ok`);
 })().catch(e => { console.error('FAIL', e.message); process.exit(1); });

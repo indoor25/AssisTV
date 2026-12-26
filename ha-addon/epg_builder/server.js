@@ -736,6 +736,7 @@ async function launchTvApp(target, appId) {
  * команды ждём 'on' и при неудаче повторяем. TV не отвечает совсем (глубокий сон) — turn_on (WoL).
  */
 const powerBusy = new Set();
+const powerOffAt = {};    // host -> когда выключили (tvPowerOff)
 
 async function tvPowerState(host, timeout = 4000) {
     try {
@@ -770,6 +771,8 @@ async function tvPowerOn(target) {
     if (powerBusy.has(target.host)) return { ok: false, error: 'busy' };
     powerBusy.add(target.host);
     try {
+        // Только что выключили — PowerState ещё пару секунд «on»: дождаться, иначе решим, что TV и так включён
+        while (Date.now() - (powerOffAt[target.host] || 0) < 6000 && await tvPowerState(target.host) === 'on') await sleep(500);
         // Сразу после выключения TV ещё рвёт websocket с HA, и первый KEY_POWER пропадает (замерено: нажали
         // через 10 с после выкл — сработала только вторая попытка). Поэтому повторяем часто: пробуждение
         // до 'on' занимает ~4 с, интервал 6 с не даёт второму нажатию выключить уже просыпающийся TV.
@@ -790,10 +793,12 @@ async function tvPowerOn(target) {
             }
             for (let i = 0; i < 6; i++) {
                 await sleep(1000);
-                if (await tvPowerState(target.host) === 'on') {
+                const s = await tvPowerState(target.host);
+                if (s === 'on') {
                     log(`TV ${target.host}: включился (попытка ${attempt})`);
                     return { ok: true, state: 'on', attempts: attempt };
                 }
+                if (state === null && s !== null) break;   // проснулся в сети — сразу нажимаем KEY_POWER
             }
         }
         const state = await tvPowerState(target.host);
@@ -1813,7 +1818,17 @@ async function tvPowerOff(t) {
     if (!await tvIsOn(t)) return { ok: true, already: true };
     // Другим аддонам (Лиза): TV гаснет — ответ «выключила» говорить не на нём. HA и сам TV узнают об этом на секунды позже.
     if (mqttClient) mqttClient.publish('iptv/tv_off', JSON.stringify({ tv_id: t.tv_id, host: (tvTarget(t.tv_id) || {}).host || '', at: Date.now() }));
-    await haService('media_player', 'turn_off', { entity_id: t.media_player });
+    const target = tvTarget(t.tv_id) || {};
+    // После media_player.turn_off HA 15 с молча выбрасывает все кнопки, и «выключи — включи» занимало ~26 с. Сам turn_off —
+    // тот же KEY_POWER, поэтому жмём его через remote. Кроме The Frame (LS03): там короткое нажатие — режим картины.
+    if (target.remote && !/LS03/i.test(t.model || '')) {
+        await haService('remote', 'send_command', { entity_id: target.remote, command: 'KEY_POWER' });
+        // без turn_off HA узнаёт о выключении только при опросе — просим обновить состояние
+        setTimeout(() => haService('homeassistant', 'update_entity', { entity_id: t.media_player }).catch(e => log(e.message)), 4000);
+    } else {
+        await haService('media_player', 'turn_off', { entity_id: t.media_player });
+    }
+    if (target.host) powerOffAt[target.host] = Date.now();
     return { ok: true };
 }
 

@@ -346,6 +346,15 @@ function upcomingProgrammes(epg, epgId, hours) {
     return list.filter(p => p[1] > now && p[0] < now + hours * 3600).map(publicProgramme);
 }
 
+/** Последняя закончившаяся передача канала EPG: [start, stop, title] | null. */
+function previousProgramme(epg, epgId) {
+    const list = (epg && epg.epgProgrammes[epgId]) || [];
+    const now = Date.now() / 1000;
+    let prev = null;
+    for (const p of list) if (p[1] <= now && (!prev || p[1] > prev[1])) prev = p;
+    return prev && publicProgramme(prev);
+}
+
 /** Готовые данные плейлистов из уже загруженных M3U и EPG: [{id, data, stats} | {id, error}]. */
 function assemblePlaylists(loaded, epg, manualMap, log, archive) {
     const t0 = Date.now();
@@ -399,4 +408,4 @@ async function buildPlaylists(opts) {
     return { results: assemblePlaylists(loaded, epg, opts.manualMap, log, opts.archive), loaded, epg };
 }
 
-module.exports = { buildPlaylists, loadEpg, assemblePlaylists, archiveProgrammes, upcomingProgrammes, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG };
+module.exports = { buildPlaylists, loadEpg, assemblePlaylists, archiveProgrammes, upcomingProgrammes, previousProgramme, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG };

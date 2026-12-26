@@ -227,8 +227,8 @@ On a Home Assistant dashboard (phone or computer):
 - group strips and channel tiles with what is on, channel search — tap a tile, the channel plays;
 - **archive**: under the control buttons — "From the start" and "Archive" (the list of the channel's shows
   for the archive days; tap one and it plays on the TV); during a recording — ∓1 minute and "Live". The
-  archive of any other channel opens by tapping its "A 7" badge on the tile;
-- **TV guide**: the "EPG" button on a tile — the channel's guide for the next 24 hours, below the tile. The TV
+  archive of any other channel is in its guide (the "EPG" button), above the current programme;
+- **TV guide**: the "EPG" button on a tile — past programmes, what is on and the next 24 hours, below the tile. The TV
   is not touched, so it also works from a phone away from home;
 - the **"Movies and series"** tab: the favourites row, search, a movie card with rating and the favourites
   heart, "Watch on TV", "From the beginning", episode and audio-version selection.

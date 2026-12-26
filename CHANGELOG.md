@@ -3,12 +3,14 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
-## Add-on 2.22.15
+## Add-on 2.22.16
 
-- HA card: an "EPG" button on every channel tile with a TV guide, with or without an archive. It unfolds the guide for
-  the next 24 hours below the tile and does not switch the channel (#5). One guide is open at a time.
-- The archive opened from the "A 7" badge now unfolds in the same panel below the tile instead of at the top of the card.
-- The badges have a larger tap area, so a miss no longer switches the channel.
+- HA card: an "EPG" button on every channel tile with a TV guide, with or without an archive. It unfolds the guide below
+  the tile and does not switch the channel (#5). One guide is open at a time.
+- The guide is one list, like on the TV: past programmes (tap to play from the archive), the one on now (tap to watch the
+  channel), then the next 24 hours. It opens at the current programme with the previous one above it.
+- The "A 7" badge is only a mark now; the right edge of the tile opens the guide over its full height, so a miss does not
+  switch the channel.
 
 ## Add-on 2.22.14
 

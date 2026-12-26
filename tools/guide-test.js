@@ -172,13 +172,14 @@ Date.now = realNow;
 
 // ───────────── программа канала вперёд (кнопка EPG в карточке) ─────────────
 {
-    const { upcomingProgrammes, archiveProgrammes } = require('../ha-addon/epg_builder/build');
+    const { upcomingProgrammes, archiveProgrammes, previousProgramme } = require('../ha-addon/epg_builder/build');
     const n = Math.floor(Date.now() / 1000);
     const e = { epgProgrammes: { a: [[n - 2 * H, n - H, 'прошла'], [n - H, n + H, 'идёт', 123], [n + H, n + 2 * H, 'будет'], [n + 25 * H, n + 26 * H, 'послезавтра']] } };
     const up = upcomingProgrammes(e, 'a', 24);
     check('EPG: с идущей передачи на сутки вперёд', up.map(p => p[2]).join() === 'идёт,будет', up);
     check('EPG: без служебной ссылки на описание', up[0].length === 3, up[0]);
     check('EPG: канала в источнике нет', upcomingProgrammes(e, 'x', 24).length === 0);
+    check('EPG: предыдущая передача', previousProgramme(e, 'a')[2] === 'прошла' && previousProgramme(e, 'x') === null);
     check('архив: прошедшие и идущая', archiveProgrammes(e, 'a', 1).map(p => p[2]).join() === 'прошла,идёт');
 }
 

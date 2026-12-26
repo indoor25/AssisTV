@@ -37,7 +37,7 @@ const fs = require('fs');
 const path = require('path');
 const http = require('http');
 const zlib = require('zlib');
-const { buildPlaylists, assemblePlaylists, archiveProgrammes, upcomingProgrammes, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG } = require('./build');
+const { buildPlaylists, assemblePlaylists, archiveProgrammes, upcomingProgrammes, previousProgramme, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG } = require('./build');
 const card = require('./card-data');
 const { createVod, parseQuality, cleanTitle } = require('./vod');
 const { createTmdb } = require('./tmdb');
@@ -1674,8 +1674,9 @@ function lockedReply(channel, msg) {
 
 /**
  * action: archive_guide — {query: канал, tv, pin?}: передачи канала за дни архива (включая ту, что идёт) — карточка
- * показывает их списком. → {ok, channel, days, now, programmes: [[start, stop, title]], ahead: [то же]};
- * архива нет — days 0. ahead — программа на GUIDE_HOURS вперёд с идущей передачи, есть у любого канала с EPG.
+ * показывает их списком. → {ok, channel, days, now, programmes: [[start, stop, title]], ahead: [то же], prev};
+ * архива нет — days 0. ahead — программа на GUIDE_HOURS вперёд с идущей передачи, есть у любого канала с EPG;
+ * prev — передача, которая закончилась последней (карточка показывает её первой строкой и без архива).
  */
 async function requestArchiveGuide(msg) {
     const found = await resolveTv(msg.tv);
@@ -1690,7 +1691,8 @@ async function requestArchiveGuide(msg) {
     return {
         ok: true, channel: channel.name, days, now: Math.floor(Date.now() / 1000),
         programmes: days && epgId ? archiveProgrammes(epgCache, epgId, days) : [],
-        ahead: epgId ? upcomingProgrammes(epgCache, epgId, GUIDE_HOURS) : []
+        ahead: epgId ? upcomingProgrammes(epgCache, epgId, GUIDE_HOURS) : [],
+        prev: epgId ? previousProgramme(epgCache, epgId) : null
     };
 }
 

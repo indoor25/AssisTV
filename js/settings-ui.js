@@ -25,6 +25,18 @@ const SettingsUI = (() => {
             // Переключатели ◄► — без экранной клавиатуры
             { key: 'language', label: I18n.t('settings.language'), type: 'choice', section: I18n.t('settings.sectionLanguage'), options: languageOptions() },
             { key: 'addonUrl', label: I18n.t('settings.addonUrl'), section: I18n.t('settings.sectionPlaylists') },
+            { key: 'menuStart', label: I18n.t('settings.menuStart'), type: 'choice', section: I18n.t('settings.sectionMenu'), options: [
+                { value: 'channel', label: I18n.t('settings.startChannel') }, { value: 'menu', label: I18n.t('settings.startMenu') }
+            ] },
+            { key: 'menuBackground', label: I18n.t('settings.menuBackground'), type: 'choice', options: backgroundOptions(), preview: previewBackground },
+            { key: 'menuEffect', label: I18n.t('settings.menuEffect'), type: 'choice', options: [
+                { value: 'slide', label: I18n.t('settings.effectSlide') }, { value: 'cover', label: I18n.t('settings.effectCover') },
+                { value: 'off', label: I18n.t('settings.effectOff') }
+            ] },
+            { key: 'menuResume', label: I18n.t('settings.menuResume'), type: 'choice', options: [
+                { value: 'on', label: I18n.t('settings.show') }, { value: 'off', label: I18n.t('settings.hide') }
+            ] }
+        ].concat(iconFields(), [
             { key: 'mqttHost', label: I18n.t('settings.mqttHost'), section: 'Home Assistant (MQTT)' },
             { key: 'mqttPort', label: 'MQTT port (WebSocket)' },
             { key: 'mqttUsername', label: 'MQTT username' },
@@ -34,11 +46,67 @@ const SettingsUI = (() => {
                 { value: 'off', label: I18n.t('settings.clockOff') }
             ] },
             { key: 'timeOffset', label: I18n.t('settings.timeOffset'), type: 'choice', options: offsetOptions() }
-        ];
+        ]);
     }
     let FIELDS = [];
 
-    const CHOICE_DEFAULTS = { language: 'auto', clockPosition: 'right', timeOffset: '0' };
+    const CHOICE_DEFAULTS = {
+        language: 'auto', clockPosition: 'right', timeOffset: '0',
+        menuStart: 'channel', menuBackground: 'glow', menuEffect: 'slide', menuResume: 'on'
+    };
+    const ICON_KEY = 'icon:';   // поле значка: icon:<имя плейлиста>; в хранилище — menuIcons {имя: значок}
+
+    /** Значок каждого плейлиста: «Сам», встроенные, свои со страницы аддона. */
+    function iconFields() {
+        const menu = getMenu();
+        const count = { tv: 0, vod: 0 };
+        const own = menu.assets.filter(a => a.kind === 'icon').map(a => ({ value: 'asset:' + a.id, label: I18n.t('settings.own', { name: a.name }) }));
+        return menu.playlists.map(p => {
+            const kind = p.kind === 'vod' ? 'vod' : 'tv';
+            const auto = MenuArt.autoIcon(kind, count[kind]++);
+            return {
+                key: ICON_KEY + p.name, label: I18n.t('settings.menuIcon', { name: p.name }), type: 'choice', preview: (el, v) => previewIcon(el, v, auto),
+                options: [{ value: 'auto', label: I18n.t('settings.iconAuto') }]
+                    .concat(MenuArt.ICON_IDS.map(id => ({ value: id, label: I18n.t('menuIcon.' + id) })), own)
+            };
+        });
+    }
+
+    function backgroundOptions() {
+        return MenuArt.BACKGROUND_IDS.map(id => ({ value: id, label: I18n.t('menuBg.' + id) })).concat(
+            getMenu().assets.filter(a => a.kind === 'background').map(a => ({ value: 'asset:' + a.id, label: I18n.t('settings.own', { name: a.name }) })));
+    }
+
+    function assetUrl(value) {
+        const menu = getMenu();
+        const a = menu.assets.find(x => 'asset:' + x.id === value);
+        return a ? menu.assetUrl(a) : '';
+    }
+
+    function previewIcon(el, value, auto) {
+        const url = assetUrl(value);
+        const id = value === 'auto' ? auto : value;
+        el.innerHTML = '';
+        if (url) {
+            const img = document.createElement('img');
+            img.alt = '';
+            img.src = url;
+            el.appendChild(img);
+        } else if (MenuArt.ICON_IDS.indexOf(id) >= 0) {
+            el.innerHTML = MenuArt.iconSvg(id);
+        }
+    }
+
+    function previewBackground(el, value) {
+        const url = assetUrl(value) || MenuArt.backgroundUrl(value);
+        el.className = 'settings-preview wide' + (value === 'glow' ? ' glow' : '');
+        el.style.backgroundImage = url ? 'url("' + url + '")' : '';
+    }
+
+    function storedChoice(stored, key) {
+        const v = key.indexOf(ICON_KEY) === 0 ? (stored.menuIcons || {})[key.slice(ICON_KEY.length)] : stored[key];
+        return v || CHOICE_DEFAULTS[key] || 'auto';
+    }
 
     function offsetOptions() {
         const list = [];
@@ -58,6 +126,8 @@ const SettingsUI = (() => {
     let onSave = () => {};
     let onAbout = null;
     let getInfo = () => [];
+    let getMenu = () => ({ playlists: [], assets: [], assetUrl: () => '' });   // для значков и фона главного меню
+    let previews = {};     // key -> <div> с картинкой рядом с переключателем
     let inputs = {};       // key -> <input> или, для переключателей, <div class="settings-choice">
     let choiceValues = {}; // key -> текущее значение переключателя
     let focusables = [];   // поля и кнопки в порядке на экране
@@ -91,6 +161,13 @@ const SettingsUI = (() => {
             clock: {
                 position: stored.clockPosition || CHOICE_DEFAULTS.clockPosition,
                 offsetHours: parseInt(stored.timeOffset || CHOICE_DEFAULTS.timeOffset, 10) || 0
+            },
+            menu: {
+                start: storedChoice(stored, 'menuStart'),
+                background: storedChoice(stored, 'menuBackground'),
+                effect: storedChoice(stored, 'menuEffect'),
+                resume: storedChoice(stored, 'menuResume') !== 'off',
+                icons: stored.menuIcons || {}
             }
         };
     }
@@ -101,11 +178,19 @@ const SettingsUI = (() => {
         onSave = opts.onSave || onSave;
         onAbout = opts.onAbout || null;
         getInfo = opts.getInfo || getInfo;
+        getMenu = opts.getMenu || getMenu;
     }
 
     function section(text) {
         const el = document.createElement('div');
         el.className = 'settings-section';
+        el.textContent = text;
+        container.appendChild(el);
+    }
+
+    function hint(text) {
+        const el = document.createElement('div');
+        el.className = 'settings-hint';
         el.textContent = text;
         container.appendChild(el);
     }
@@ -133,6 +218,7 @@ const SettingsUI = (() => {
     function build() {
         container.innerHTML = '';
         inputs = {};
+        previews = {};
         focusables = [];
         FIELDS = fields();
 
@@ -147,8 +233,14 @@ const SettingsUI = (() => {
                 input.type = f.key === 'mqttPassword' ? 'password' : 'text';
                 input.className = 'settings-input';
             }
-            addRow(f.label, input);
+            const row = addRow(f.label, input);
             inputs[f.key] = input;
+            if (f.key === 'menuBackground') hint(I18n.t('settings.ownHint'));
+            if (f.preview) {
+                previews[f.key] = document.createElement('div');
+                previews[f.key].className = 'settings-preview';
+                row.appendChild(previews[f.key]);
+            }
         });
 
         const actions = document.createElement('div');
@@ -195,7 +287,7 @@ const SettingsUI = (() => {
         inputs.mqttUsername.value = stored.mqttUsername || '';
         inputs.mqttPassword.value = stored.mqttPassword || '';
         FIELDS.filter(f => f.type === 'choice').forEach(f => {
-            choiceValues[f.key] = stored[f.key] || CHOICE_DEFAULTS[f.key];
+            choiceValues[f.key] = storedChoice(stored, f.key);
             renderChoice(f);
         });
     }
@@ -203,6 +295,14 @@ const SettingsUI = (() => {
     function renderChoice(f) {
         const opt = f.options.find(o => o.value === choiceValues[f.key]) || f.options[0];
         inputs[f.key].textContent = '◄  ' + opt.label + '  ►';
+        if (f.preview) f.preview(previews[f.key], opt.value);
+    }
+
+    /** Список своих картинок догрузился, пока Настройки открыты: добавить их в переключатели, выбор не трогать. */
+    function refreshOptions() {
+        if (!isOpen()) return;
+        FIELDS = fields().filter(f => inputs[f.key]);
+        FIELDS.filter(f => f.preview).forEach(renderChoice);
     }
 
     /** ◄► на переключателе. Возвращает true, если нажатие обработано (фокус на переключателе). */
@@ -217,6 +317,10 @@ const SettingsUI = (() => {
     }
 
     function doSave() {
+        const prev = loadStored();
+        // значки плейлистов, которых сейчас нет (аддон недоступен, переименовали), не теряем
+        const menuIcons = Object.assign({}, prev.menuIcons);
+        Object.keys(choiceValues).filter(k => k.indexOf(ICON_KEY) === 0).forEach(k => { menuIcons[k.slice(ICON_KEY.length)] = choiceValues[k]; });
         const values = {
             addonUrl: inputs.addonUrl.value.trim(),
             mqttHost: inputs.mqttHost.value.trim(),
@@ -225,9 +329,13 @@ const SettingsUI = (() => {
             mqttPassword: inputs.mqttPassword.value,
             language: choiceValues.language,
             clockPosition: choiceValues.clockPosition,
-            timeOffset: choiceValues.timeOffset
+            timeOffset: choiceValues.timeOffset,
+            menuStart: choiceValues.menuStart,
+            menuBackground: choiceValues.menuBackground,
+            menuEffect: choiceValues.menuEffect,
+            menuResume: choiceValues.menuResume,
+            menuIcons
         };
-        const prev = loadStored();
         // перезагружать плейлисты/MQTT нужно, только если менялись их адреса
         const sourcesChanged = ['addonUrl', 'mqttHost', 'mqttPort', 'mqttUsername', 'mqttPassword']
             .some(k => (prev[k] || '') !== (values[k] || ''));
@@ -334,7 +442,7 @@ const SettingsUI = (() => {
 
     return {
         init, open, close, toggle, isOpen, moveFocus, activateFocused, changeValue,
-        isEditing, stopEditing, getEffectiveConfig, saveValues, languageOptions
+        isEditing, stopEditing, getEffectiveConfig, saveValues, languageOptions, refreshOptions
     };
 })();
 

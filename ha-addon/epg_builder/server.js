@@ -68,6 +68,7 @@ function requireShared(name) {
 
 const OPTIONS_FILE = process.env.OPTIONS_FILE || '/data/options.json';
 const DATA_DIR = process.env.DATA_DIR || '/data';
+const menuAssets = require('./menu-assets.js').create(DATA_DIR);   // свои значки и фоны главного меню телевизора
 const PORT = parseInt(process.env.PORT || '8765', 10);
 const PLAYLISTS_DIR = path.join(DATA_DIR, 'playlists');
 const STATUS_FILE = path.join(DATA_DIR, 'status.json');
@@ -629,9 +630,9 @@ function fromHassio(req) {
  * admin — только через панель IPTV в HA, tv — телевизору с токеном (и панели).
  */
 function routeAccess(url) {
-    if (url === '/' || url === '/tvs/register' || url === '/status' || /^\/posters\//.test(url)) return 'public';
+    if (url === '/' || url === '/tvs/register' || url === '/status' || /^\/posters\//.test(url) || /^\/menu-assets\/[\w-]+\.\w+$/.test(url)) return 'public';
     if (url === '/tvs.json' || /^\/tvs\//.test(url) || /^\/mapping/.test(url) || url === '/rebuild' ||
-        /^\/parental\/(pin|off|groups)$/.test(url) || /^\/pairing\//.test(url) || /^\/plugins\//.test(url) || url === '/phone-qr.js') return 'admin';
+        /^\/parental\/(pin|off|groups)$/.test(url) || /^\/pairing\//.test(url) || /^\/plugins\//.test(url) || /^\/menu-assets\/(add$|delete\/)/.test(url) || url === '/phone-qr.js') return 'admin';
     return 'tv';
 }
 
@@ -2602,11 +2603,11 @@ function sendJson(res, code, obj) {
     send(res, code, JSON.stringify(obj, null, 2), { 'Content-Type': 'application/json; charset=utf-8' });
 }
 
-function readBody(req) {
+function readBody(req, limit = 65536) {
     return new Promise((resolve, reject) => {
         let size = 0;
         const chunks = [];
-        req.on('data', c => { size += c.length; if (size > 65536) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
+        req.on('data', c => { size += c.length; if (size > limit) { reject(new Error('too large')); req.destroy(); } else chunks.push(c); });
         req.on('end', () => resolve(Buffer.concat(chunks).toString('utf8')));
         req.on('error', reject);
     });
@@ -2634,6 +2635,57 @@ function pluginError(e) {
     const k = { no_register: 'page.plErrNoRegister', many_types: 'page.plErrManyTypes', bad_type: 'page.plErrBadType',
         too_large: 'page.plErrTooLarge', bad_url: 'page.plErrBadUrl', required: 'page.plErrRequired', bad_value: 'page.plErrBadValue' }[code];
     return k ? tr(k, { field: field || '' }) : String(e || '');
+}
+
+/** Раздел «Картинки главного меню»: загрузить значок или фон, список с «Удалить». Размер подгоняет браузер (canvas). */
+function renderMenuSection() {
+    const texts = {
+        loading: tr('common.loading'), bad_image: tr('page.meErrImage'), too_large: tr('page.meErrLarge'), too_many: tr('page.meErrMany')
+    };
+    const rows = menuAssets.list().map(a => `<div class="me-item"><div class="me-pic ${a.kind}"><img src="${esc(a.url.slice(1))}" alt=""></div>
+        <div>${esc(a.name)}<br><span class="muted">${esc(tr(a.kind === 'icon' ? 'page.meIcon' : 'page.meBackground'))}</span>
+        <form method="post" action="menu-assets/delete/${esc(a.id)}"><button class="danger small">${esc(tr('page.meDelete'))}</button></form></div></div>`).join('');
+    return `
+      <section class="tv">
+        <p class="muted">${esc(tr('page.meHint'))}</p>
+        <form onsubmit="return false">
+          <label>${esc(tr('page.meAddIcon'))}<input type="file" accept="image/*" data-me="icon"></label>
+          <label>${esc(tr('page.meAddBackground'))}<input type="file" accept="image/*" data-me="background"></label>
+        </form>
+        <p class="muted" id="me-msg"></p>
+        <div class="me-list">${rows}</div>
+      </section>
+<script>(function () {
+  var T = ${JSON.stringify(texts).replace(/</g, '\\u003c')};
+  var msg = document.getElementById('me-msg');
+  function send(kind, name, data) {
+    fetch('menu-assets/add', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ kind: kind, name: name, data: data }) })
+      .then(function (r) { return r.json(); })
+      .then(function (r) {
+        if (!r.ok) { msg.textContent = T[r.error] || r.message || r.error; return; }
+        location.hash = 'menu-pictures'; location.reload();
+      }, function (e) { msg.textContent = String(e); });
+  }
+  // значок вписываем в 256×256 (PNG, прозрачность остаётся), фон заполняет 1920×1080 (JPEG)
+  function pick(input) {
+    var f = input.files && input.files[0], kind = input.getAttribute('data-me');
+    if (!f) return;
+    msg.textContent = T.loading;
+    var img = new Image(), url = URL.createObjectURL(f);
+    img.onerror = function () { msg.textContent = T.bad_image; };
+    img.onload = function () {
+      var icon = kind === 'icon', c = document.createElement('canvas');
+      c.width = icon ? 256 : 1920; c.height = icon ? 256 : 1080;
+      var w = img.naturalWidth || c.width, h = img.naturalHeight || c.height;
+      var k = icon ? Math.min(c.width / w, c.height / h) : Math.max(c.width / w, c.height / h);
+      c.getContext('2d').drawImage(img, (c.width - w * k) / 2, (c.height - h * k) / 2, w * k, h * k);
+      URL.revokeObjectURL(url);
+      send(kind, f.name, icon ? c.toDataURL('image/png') : c.toDataURL('image/jpeg', 0.86));
+    };
+    img.src = url;
+  }
+  document.querySelectorAll('[data-me]').forEach(function (i) { i.onchange = function () { pick(i); }; });
+})();</script>`;
 }
 
 /**
@@ -2892,10 +2944,13 @@ body.mp-open{overflow:hidden}.mp-back[hidden]{display:none}
 /* QR — белым квадратом: так камера читает его и на тёмной странице */
 .ph-card{display:flex;gap:14px;align-items:flex-start;margin:12px 0;flex-wrap:wrap}.ph-qr{background:#fff;border-radius:8px;width:150px;height:150px;flex:none}.ph-qr svg{width:100%;height:100%;display:block}
 .ph-card .muted{margin:4px 0 8px}.ph-open{margin-left:10px}.ph-url{display:block;margin-top:6px;overflow-wrap:anywhere;font-size:12px}
+.me-list{display:flex;flex-wrap:wrap;gap:14px;margin-top:10px}.me-item{display:flex;gap:10px;align-items:center}.me-item form{margin-top:4px}
+.me-pic{background:#0c0c0c;border-radius:8px;overflow:hidden;height:72px;width:72px}.me-pic.background{width:128px}.me-pic img{width:100%;height:100%;object-fit:contain}
 @media (max-width:700px){.mp-cols{grid-template-columns:1fr;grid-template-rows:1fr 1fr}}
 </style></head><body>
 <h1>${esc(tr('page.pairTitle'))}</h1>${pairHtml}
 <h1>${esc(tr('page.tvs'))}</h1>${tvHtml}
+<h1 id="menu-pictures">${esc(tr('page.meTitle'))}</h1>${renderMenuSection()}
 <h1 id="phone">${esc(tr('page.phTitle'))}</h1>${phoneHtml}
 <h1>${esc(tr('parental.title'))}</h1>${parentalHtml}
 <h1 id="plugins">${esc(tr('page.plTitle'))}</h1>${pluginsHtml}
@@ -3143,6 +3198,28 @@ const server = http.createServer(async (req, res) => {
             const file = path.join(card.WWW_DIR, 'posters', m[1] + '.jpg');
             if (!fs.existsSync(file)) return sendJson(res, 404, { error: 'not_found' });
             return send(res, 200, fs.readFileSync(file), { 'Content-Type': 'image/jpeg', 'Cache-Control': 'max-age=86400' });
+        }
+        // свои значки и фоны главного меню: список — телевизору, картинки — в <img> (без токена, как постеры)
+        if (url === '/menu-assets.json') return sendJson(res, 200, { items: menuAssets.list() });
+        if (url === '/menu-assets/add' && req.method === 'POST') {
+            try {
+                // base64 на треть длиннее файла
+                const body = JSON.parse(await readBody(req, menuAssets.MAX_BYTES * 1.4) || '{}');
+                return sendJson(res, 200, { ok: true, item: menuAssets.add(body) });
+            } catch (e) {
+                return sendJson(res, 200, { ok: false, error: e.message });
+            }
+        }
+        m = /^\/menu-assets\/delete\/([0-9a-f]+)$/.exec(url);
+        if (m && req.method === 'POST') {
+            menuAssets.remove(m[1]);
+            return send(res, 303, '', { Location: '../../#menu-pictures' });
+        }
+        m = /^\/menu-assets\/([\w-]+\.\w+)$/.exec(url);
+        if (m) {
+            const file = menuAssets.file(m[1]);
+            if (!file) return sendJson(res, 404, { error: 'not_found' });
+            return send(res, 200, file.body, { 'Content-Type': file.mime, 'X-Content-Type-Options': 'nosniff', 'Cache-Control': 'max-age=31536000' });
         }
         // «Посмотреть позже» — общее на все телевизоры (watchlist.js)
         if (url === '/watchlist.json') {

@@ -3,6 +3,18 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Player 1.5.0
+
+- Main menu: the small playlist window became a full-screen page with a tile per playlist. The idea of a start screen with
+  big tiles comes from @larsoss (#1).
+- "Continue" row under the tiles: the last channel, unfinished movies and episodes, recent channels.
+- Settings → "Main menu": open it at start instead of the last channel (off by default), background (glow, starry sky,
+  mountains, waves, city, your own, off), scrolling effect (smooth, 3D carousel, none), an icon for every section.
+
+## Add-on 2.23.0
+
+- "Main menu pictures" on the add-on page: upload your own section icons and backgrounds for the TV main menu.
+
 ## Player 1.4.14
 
 - The player declares the Samsung "resume" operation, so a TV set to open the last used app at power-on can reopen it.

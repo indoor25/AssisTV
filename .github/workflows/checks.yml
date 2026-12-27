@@ -33,6 +33,8 @@ jobs:
         run: node tools/watchlist-test.js
       - name: Watch later from a phone (webhook addresses)
         run: node tools/phone-link-test.js
+      - name: Main menu pictures
+        run: node tools/menu-assets-test.js
       - name: Translations
         run: node tools/i18n-check.js
       - name: Installer

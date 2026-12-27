@@ -81,6 +81,8 @@ also available at `http://<HA IP>:8765/`). It has:
 - **TVs**: each TV's name, the `remote.*` and `media_player.*` entities for power and app launch, MQTT
   topics, the card's YAML, a "Remove TV" button. A TV appears in the list by itself when the app starts on
   it for the first time. The device's area is set in HA (Settings → Devices), the name — here.
+- **Main menu pictures**: your own section icons and backgrounds for the TV (PNG, JPEG, WebP, up to 40);
+  chosen on the TV: Settings → "Main menu".
 - **Playlists**: what is loaded now, when it was built.
 - **"+ Map channel"**: playlist channels on the left, EPG channels on the right (with the number of
   programmes and the date of the last one). Buttons "Assign", "No guide", "Restore automatic". Mappings are
@@ -102,6 +104,8 @@ network) can read `/tvs.json` and the full `/status`.
 | `/status` | all | build state: time, size, how many channels matched, the unmatched ones, the last error, movie sources (`vod_sources`), Kinopoisk quota; directly — a short version |
 | `POST /tvs/register` | all | TV registration; an unknown TV gets a pairing code |
 | `/posters/<id>.jpg` | all | posters (the add-on's cache) |
+| `/menu-assets.json` | TV | your own main menu icons and backgrounds |
+| `/menu-assets/<id>.<png, jpg, webp>` | all | the pictures themselves |
 | `/playlists.json` | TV | list of playlists for the TV |
 | `/playlists/<id>.json` | TV | channels + EPG of one M3U |
 | `/playlists/<id>/archive.json?name=` | TV | the guide for past days, for the archive |

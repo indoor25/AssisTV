@@ -60,8 +60,18 @@ The arrows on both sides of the selected channel are a reminder that ◄ and ►
 - **◄ ►** on the group strip — change group; **▲ ▼** — rows of tiles; **OK** — watch.
 - **CH+** — jump to "Settings", **CH−** — jump to the group strip.
 - The last group is always **"All channels"**.
-- **RETURN** on the group strip — playlist chooser (for example "TV" or "Movies and series");
-  its last row is "⚙ Settings" (or press **►**); **RETURN** once more — exit.
+- **RETURN** on the group strip — main menu.
+
+### Main menu
+
+A full-screen page with all sections: one tile per playlist from the add-on ("TV", "Movies and series"…).
+
+- **◄ ►** — sections, **OK** — open, **▲** — "Settings", **RETURN** — exit.
+- **▼** — the **"Continue"** row: the last channel, unfinished movies and episodes, recent channels (those you stayed on
+  for at least two minutes). OK starts it right away, a movie from where you stopped.
+- The menu can also open at start instead of the last channel, and its look can be changed — see "Settings" below.
+- **Your own icons and backgrounds**: Home Assistant → AssisTV → "Main menu pictures" → choose a file. Then on the TV:
+  Settings → "Main menu" → they are at the end of the list, "Own: …".
 
 ### Archive (catch-up)
 
@@ -91,7 +101,7 @@ media_player chosen for the TV on the add-on page are required.
 
 ### Movies and series
 
-Choose a movie playlist (RETURN on the group strip of the home screen → "Movies and series").
+Choose a movie playlist (main menu → "Movies and series").
 There may be several movie sources (the provider's video portal and plugins) — each one appears as a
 separate playlist. Search and rows work inside the open source; favourites are shared by all of them.
 
@@ -200,13 +210,19 @@ You can also choose by voice: **"play the second one"**. Left alone, the page cl
 
 ### Settings
 
-Home screen → **CH+** → "Settings" — or from anywhere: **RETURN** up to the playlist chooser
-(from TV or from movies) → the "⚙ Settings" row or **►**. A text field opens with **OK** (the TV keyboard appears) and closes with
+Home screen → **CH+** → "Settings" — or from anywhere: **RETURN** up to the main menu
+(from TV or from movies) → **▲** → "Settings". A text field opens with **OK** (the TV keyboard appears) and closes with
 OK or RETURN. What is there:
 
 - **Language** — English, Russian, Ukrainian, German or "Same as TV" (the TV menu language; English if there
   is no such translation). After saving, the app restarts in the new language;
 - **Add-on address** — `http://<Home Assistant IP>:8765`;
+- **Main menu**:
+  - *On start* — last channel (as before) or main menu;
+  - *Background* — glow in the section colour, starry sky, mountains, waves, city at night, your own picture or off;
+  - *Section scrolling* — smooth, 3D carousel or no effects;
+  - *"Continue" row* — show or hide;
+  - *Icon* of every section — 14 built-in ones and your own;
 - **MQTT** — usually empty (the add-on issues the login); fill it in only if the TV does not connect to HA;
 - **On-screen clock** — right, left or off;
 - **Time offset** — if the guide is shifted relative to your time;

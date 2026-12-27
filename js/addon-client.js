@@ -12,6 +12,7 @@
  *   GET  {addonUrl}/playlists/<id>/archive.json?name=<канал> → передачи за дни архива канала
  *   GET  {addonUrl}/vod-sources.json    → [{type, sha1}] — какие источники фильмов установлены,
  *   GET  {addonUrl}/vod-sources/<тип>.js → их код: телевизор выполняет его у себя (loadVodSources)
+ *   GET  {addonUrl}/menu-assets.json    → {items: [{id, name, kind, url}]} — свои значки и фоны главного меню
  *   POST {addonUrl}/parental/check      ← {tv_id, pin} → {ok} — PIN родительского контроля
  *
  * Кеш (localStorage): ответ регистрации и каналы последнего открытого M3U-плейлиста (без EPG — он
@@ -24,6 +25,7 @@ const AddonClient = (() => {
     const DEVICE_KEY = 'tizeniptv.device.v1';
     const SOURCES_KEY = 'tizeniptv.addon.sources.v1';
     const TOKEN_KEY = 'tizeniptv.addon.token.v1';   // {<адрес аддона>: токен} — у каждого аддона свой
+    const MENU_ASSETS_KEY = 'tizeniptv.addon.menuAssets.v1';
     const TIMEOUT_MS = 15000;
 
     function readCache(key) {
@@ -309,6 +311,15 @@ const AddonClient = (() => {
             '&page=' + encodeURIComponent(page));
     }
 
+    /** Свои значки и фоны главного меню, загруженные на странице аддона → [{id, name, kind: 'icon'|'background', url}]. */
+    async function loadMenuAssets(addonUrl) {
+        const b = await request(base(addonUrl) + '/menu-assets.json');
+        const items = (b && b.items) || [];
+        writeCache(MENU_ASSETS_KEY, items);
+        return items;
+    }
+    function cachedMenuAssets() { return readCache(MENU_ASSETS_KEY) || []; }
+
     /** PIN родительского контроля (js/parental.js) проверяет аддон. → {ok, error?, message?, retry_in?} */
     async function checkPin(addonUrl, tvId, pin) {
         return request(base(addonUrl) + '/parental/check', {
@@ -326,7 +337,7 @@ const AddonClient = (() => {
         writeCache(REG_KEY, cached);
     }
 
-    return { register, fetchPlaylists, loadVodSources, loadTvPlaylist, loadArchiveGuide, loadProgrammeInfo, loadVodMeta, loadVodReviews, checkPin, cacheParental, base, authHeaders,
+    return { register, fetchPlaylists, loadVodSources, loadTvPlaylist, loadArchiveGuide, loadProgrammeInfo, loadVodMeta, loadVodReviews, loadMenuAssets, cachedMenuAssets, checkPin, cacheParental, base, authHeaders,
         offlineSource, vodCall, setAddonUrl };
 })();
 

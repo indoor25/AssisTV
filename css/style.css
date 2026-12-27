@@ -250,23 +250,72 @@ body.home-open #clock, body.home-open #clock.left { left: auto; right: var(--hom
 .settings-info-label { width: 460px; color: #9a9a9a; flex: none; }
 .settings-info-value { flex: 1; font-family: monospace; word-break: break-all; }
 
-/* Окно выбора плейлиста (RETURN на ленте групп главного экрана / на главной видеопортала) */
-#playlist-dialog { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: rgba(0,0,0,0.7); display: flex; align-items: center; justify-content: center; z-index: 85; }
-.playlist-dialog-box { min-width: 760px; max-width: 1200px; background: #1b1b1b; border-radius: 16px; padding: 40px 56px 32px; box-shadow: 0 10px 40px rgba(0,0,0,0.8); }
-.playlist-dialog-title { font-size: 36px; font-weight: bold; margin-bottom: 24px; }
-.playlist-dialog-list { max-height: 640px; overflow: hidden; }
-.playlist-dialog-item { display: flex; align-items: center; gap: 20px; padding: 18px 24px; font-size: 30px; border-radius: 10px; white-space: nowrap; overflow: hidden; }
-.playlist-dialog-item.focused { background: #2f7bff; }
-.playlist-dialog-item.current .playlist-dialog-name { font-weight: bold; }
-.playlist-dialog-note { margin-left: auto; padding-left: 30px; font-size: 20px; opacity: 0.7; }
-.playlist-dialog-note.failed { opacity: 1; color: #ff8a80; }
-.playlist-dialog-item.focused .playlist-dialog-note.failed { color: #fff; }
-.playlist-dialog-kind { flex: 0 0 auto; min-width: 70px; text-align: center; font-size: 18px; font-weight: bold; padding: 5px 12px; border-radius: 6px; background: #1a4fa0; }
-.playlist-dialog-kind.vod { background: #b3541e; }
-.playlist-dialog-settings { margin-top: 12px; border-top: 1px solid rgba(255,255,255,0.15); border-radius: 0 0 10px 10px; opacity: 0.85; }
-.playlist-dialog-settings.focused { border-radius: 10px; opacity: 1; }
-.playlist-dialog-empty { font-size: 26px; opacity: 0.7; padding: 20px 0; }
-.playlist-dialog-hint { margin-top: 24px; font-size: 20px; opacity: 0.7; }
+/* Главное меню (#main-menu, js/main-menu-ui.js). Анимируются только transform и opacity — на TV это видеопроцессор */
+#main-menu { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: #080b14; overflow: hidden; z-index: 85; color: #fff; }
+#main-menu.bg-off { background: #000; }
+body.menu-open #clock { z-index: 86; top: 42px; }
+body.menu-open #clock.left { left: auto; right: 40px; }
+.menu-scene { position: absolute; top: 0; left: 0; width: 2080px; height: 1080px; background-size: cover; background-position: center; transition: transform 0.6s ease-out; }
+.menu-glow { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 0.7s; }
+.menu-glow.on { opacity: 1; }
+#main-menu.bg-picture .menu-glow.on { opacity: 0.35; }
+#main-menu.bg-off .menu-glow { display: none; }
+.menu-shade { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.15) 60%, rgba(0,0,0,0.65)); }
+.menu-head { position: absolute; top: 40px; left: 96px; height: 64px; display: flex; align-items: center; }
+.menu-head img { width: 60px; height: 60px; border-radius: 14px; }
+.menu-brand { margin-left: 20px; font-size: 38px; font-weight: bold; }
+.menu-date { margin-left: 28px; padding-left: 28px; border-left: 2px solid rgba(255,255,255,0.25); font-size: 26px; opacity: 0.8; }
+.menu-settings { position: absolute; top: 42px; right: 250px; padding: 12px 28px; border-radius: 30px; border: 3px solid transparent; background: rgba(255,255,255,0.12); font-size: 26px; white-space: nowrap; }
+.menu-settings.focused { background: #2f7bff; border-color: #fff; }
+.menu-stage { position: absolute; top: 196px; left: 0; width: 1920px; height: 420px; perspective: 1500px; }
+#main-menu.no-resume .menu-stage { top: 320px; }
+.menu-tile { position: absolute; top: 0; left: 0; width: 500px; height: 420px; box-sizing: border-box; padding: 40px 44px; border: 4px solid rgba(255,255,255,0.08); border-radius: 30px; overflow: hidden; box-shadow: 0 18px 44px rgba(0,0,0,0.45); transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.32s; }
+.menu-tile.focused { border-color: #fff; }
+/* невыбранные затемняет слой сверху, а не прозрачность: сквозь плитку не должны просвечивать фон и соседние */
+.menu-dim { position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px; background: #05070f; opacity: 0.36; transition: opacity 0.32s; }
+.menu-tile.chosen .menu-dim { opacity: 0.16; }
+.menu-tile.focused .menu-dim { opacity: 0; }
+.menu-icon { width: 132px; height: 132px; transform-origin: 0 100%; transition: transform 0.4s cubic-bezier(0.2, 1.6, 0.4, 1); }
+.menu-tile.focused .menu-icon { transform: scale(1.14); }
+.menu-icon svg, .menu-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.menu-open-mark { position: absolute; top: 34px; right: 34px; padding: 6px 16px; border-radius: 20px; background: rgba(0,0,0,0.3); font-size: 20px; }
+.menu-name { position: absolute; left: 44px; right: 44px; bottom: 88px; font-size: 46px; line-height: 52px; max-height: 104px; overflow: hidden; font-weight: bold; text-shadow: 0 2px 8px rgba(0,0,0,0.35); }
+.menu-sub { position: absolute; left: 44px; right: 44px; bottom: 40px; font-size: 26px; line-height: 34px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-sub.failed { white-space: normal; bottom: 16px; font-size: 23px; line-height: 28px; color: #ffe0b0; }
+/* блик пробегает по плитке, когда на неё встали */
+.menu-shine { position: absolute; top: -40px; left: 0; width: 140px; height: 520px; background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.28), rgba(255,255,255,0)); transform: translateX(-260px) rotate(16deg); }
+.menu-tile.focused .menu-shine { animation: menu-shine 0.9s ease-out 0.1s 1; }
+@keyframes menu-shine { from { transform: translateX(-260px) rotate(16deg); } to { transform: translateX(640px) rotate(16deg); } }
+#main-menu.cover .menu-dim { opacity: 0.5; }
+#main-menu.cover .menu-tile.chosen .menu-dim { opacity: 0.16; }
+#main-menu.cover .menu-tile.focused .menu-dim { opacity: 0; }
+#main-menu.no-effects .menu-tile, #main-menu.no-effects .menu-dim, #main-menu.no-effects .menu-icon, #main-menu.no-effects .menu-scene, #main-menu.no-effects .menu-glow,
+#main-menu.still .menu-tile, #main-menu.still .menu-icon, #main-menu.still .menu-scene { transition: none; }
+#main-menu.no-effects .menu-shine { display: none; }
+.menu-empty { position: absolute; top: 440px; left: 260px; width: 1400px; text-align: center; font-size: 34px; line-height: 48px; opacity: 0.9; }
+.menu-resume { position: absolute; top: 706px; left: 96px; width: 1728px; }
+.menu-resume-title { font-size: 30px; font-weight: bold; margin-bottom: 20px; }
+.menu-resume-row { display: flex; }
+.menu-card { position: relative; flex: 0 0 auto; width: 414px; height: 168px; margin-right: 24px; box-sizing: border-box; display: flex; border: 4px solid transparent; border-radius: 20px; overflow: hidden; background: rgba(16,21,34,0.94); transition: transform 0.2s; }
+.menu-card:last-child { margin-right: 0; }
+.menu-card.focused { border-color: #fff; background: #2466c8; transform: scale(1.05); }
+#main-menu.no-effects .menu-card { transition: none; }
+.menu-card-pic { flex: 0 0 auto; width: 130px; height: 160px; padding: 20px; box-sizing: border-box; background: rgba(255,255,255,0.07); }
+.menu-card-pic.poster { width: 107px; padding: 0; }
+.menu-card-pic img, .menu-card-pic svg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.menu-card-pic.poster img { object-fit: cover; }
+.menu-card-text { flex: 1 1 auto; min-width: 0; padding: 18px 18px 0; }
+.menu-card-title { font-size: 26px; line-height: 32px; max-height: 64px; overflow: hidden; font-weight: bold; }
+.menu-card-sub { margin-top: 6px; font-size: 22px; line-height: 28px; opacity: 0.85; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.menu-card-bar { position: absolute; left: 0; right: 0; bottom: 0; height: 7px; background: rgba(255,255,255,0.18); }
+.menu-card-bar > div { height: 100%; background: #6cc4ff; }
+.menu-hint { position: absolute; left: 0; width: 1920px; bottom: 36px; text-align: center; font-size: 22px; opacity: 0.7; }
+/* Настройки: картинка рядом с выбором значка и фона */
+.settings-preview { flex: 0 0 auto; width: 60px; height: 60px; }
+.settings-preview svg, .settings-preview img { width: 100%; height: 100%; object-fit: contain; display: block; }
+.settings-preview.wide { width: 214px; height: 120px; border-radius: 8px; background: #000 center / cover; border: 1px solid rgba(255,255,255,0.25); }
+.settings-preview.wide.glow { background: radial-gradient(ellipse at 72% 0%, rgba(47,140,255,0.6), rgba(47,140,255,0) 65%), #080b14; }
+.settings-hint { margin: -14px 0 24px; font-size: 20px; opacity: 0.65; }
 
 /* Видеопортал: фильмы, сериалы… (#vod-view). Постеры 2:3, 6 в ряд (270×405) — седьмой обрезан краем как подсказка */
 #vod-view { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: #000; box-sizing: border-box; padding: 0 60px; z-index: 40; overflow: hidden; }

@@ -51,7 +51,8 @@
     </div>
 
     <div id="settings-view" class="hidden"></div>
-    <div id="playlist-dialog" class="hidden"></div>
+    <!-- Главное меню: плитки плейлистов на весь экран (js/main-menu-ui.js) -->
+    <div id="main-menu" class="hidden"></div>
     <div id="exit-dialog" class="hidden"></div>
     <!-- Код привязки к аддону HA (js/pairing-ui.js) -->
     <div id="pairing-view" class="hidden"></div>
@@ -101,7 +102,8 @@
     <script src="js/pairing-ui.js"></script>
     <script src="js/wizard-ui.js"></script>
     <script src="js/about-ui.js"></script>
-    <script src="js/playlist-dialog-ui.js"></script>
+    <script src="js/menu-art.js"></script>
+    <script src="js/main-menu-ui.js"></script>
     <!-- сами источники фильмов (плагины) не в пакете: их код телевизор берёт у аддона, см. AddonClient.loadVodSources -->
     <script src="js/vod-sources.js"></script>
     <script src="js/vod-client.js"></script>

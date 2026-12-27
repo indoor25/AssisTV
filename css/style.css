@@ -37,7 +37,7 @@ html, body { margin: 0; padding: 0; width: 1920px; height: 1080px; background: t
 .channel-list-viewport { flex: 1 1 auto; overflow-y: auto; min-height: 0; position: relative; }
 .channel-list-spacer { position: relative; width: 100%; }
 #channel-list .group-header { display: flex; align-items: center; box-sizing: border-box; padding: 0 20px; font-size: 22px; opacity: 0.6; background: rgba(0,0,0,0.35); }
-#channel-list .channel-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 0 20px; font-size: 24px; overflow: hidden; white-space: nowrap; }
+#channel-list .channel-item { display: flex; align-items: center; gap: 12px; box-sizing: border-box; padding: 0 32px 0 26px; font-size: 24px; overflow: hidden; white-space: nowrap; }
 #channel-list .channel-item.focused { background: #2f7bff; }
 #channel-list .channel-item img { width: 40px; height: 40px; object-fit: contain; flex: 0 0 auto; }
 #channel-list .channel-item.playing { font-weight: bold; }
@@ -112,7 +112,13 @@ body.home-open #clock, body.home-open #clock.left { left: auto; right: var(--hom
 /* Метка «есть архив, N дней» (tvg-rec) — в боковом списке и на плитках главного экрана */
 /* Всегда в правом верхнем углу строки/плитки, независимо от длины названия */
 .archive-badge { position: absolute; top: 5px; right: 8px; font-size: 15px; font-weight: bold; line-height: 1; padding: 3px 6px; border-radius: 6px; background: #b8741a; color: #fff; }
-#channel-list .channel-item.has-archive { padding-right: 56px; }
+#channel-list .channel-item.has-archive { padding-right: 76px; }
+#channel-list .archive-badge { right: 30px; }
+/* Стрелки по бокам выбранного канала: ◄ — группы, ► — программа. Рисуются рамкой — значки шрифта на TV разные */
+#channel-list .side-arrow { position: absolute; top: 50%; width: 11px; height: 11px; margin: -7px 0 0 !important; box-sizing: border-box; border: solid #fff; border-width: 3px 3px 0 0; }
+#channel-list .side-arrow.left { left: 10px; transform: rotate(-135deg); }
+#channel-list .side-arrow.right { right: 11px; transform: rotate(45deg); }
+#channel-list.inactive .side-arrow { display: none; }
 #channel-list .channel-item.focused .archive-badge { background: #fff; color: #2f7bff; }
 .home-tile .archive-badge { top: 8px; right: 10px; font-size: 18px; }
 

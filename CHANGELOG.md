@@ -3,6 +3,12 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Player 1.4.13
+
+- TV guide of a channel: ▲▼ now move the highlight while the list stays still; the list scrolls only when the highlight
+  reaches the top or bottom edge. Opening the guide or changing the channel still puts the current programme in the same place.
+- Channel list: arrows on both sides of the selected channel hint at ◄ (groups) and ► (TV guide).
+
 ## Add-on 2.22.16
 
 - HA card: an "EPG" button on every channel tile with a TV guide, with or without an archive. It unfolds the guide below

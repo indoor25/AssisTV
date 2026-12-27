@@ -5,7 +5,8 @@
  * сетки EPG на жёлтой кнопке: на новых пультах Samsung цветных кнопок нет вовсе, а с крестовиной
  * программа оказывается «в одном шаге» от канала, как в ottplayer.
  *
- * ▲▼ листают передачи (фокус при открытии — на той, что идёт сейчас), RETURN — закрыть программу.
+ * ▲▼ листают передачи (фокус при открытии — на той, что идёт сейчас): двигается выделение, список
+ * прокручивается только у края экрана. RETURN — закрыть программу.
  * OK: прошедшая передача канала с архивом (метка «архив») — запись с её начала, остальные — канал в эфире.
  *
  * ◄ отдаёт управление списку, а программа остаётся открытой (setActive(false), схема пользователя 16.09.2026):
@@ -33,7 +34,7 @@ const ChannelEpgUI = (() => {
     let focused = -1;
     let padTop = null;
     let padBottom = null;
-    const ANCHOR = 0.3;        // где стоит выбранная передача: доля высоты списка от верха
+    const ANCHOR = 0.3;        // где стоит передача при открытии и смене канала: доля высоты списка от верха
 
     function init(el, opts = {}) {
         container = el;
@@ -148,7 +149,7 @@ const ChannelEpgUI = (() => {
                 row.appendChild(mark);
             }
 
-            row.addEventListener('click', () => { setFocus(i); selectFocused(); });
+            row.addEventListener('click', () => { stepFocus(i); selectFocused(); });
             listEl.appendChild(row);
             rowEls.push(row);
         });
@@ -158,21 +159,44 @@ const ChannelEpgUI = (() => {
         listEl.appendChild(padBottom);
     }
 
-    function setFocus(idx) {
-        if (!rowEls.length) return;
+    function markFocus(idx) {
         if (focused >= 0 && rowEls[focused]) rowEls[focused].classList.remove('focused');
         focused = Math.max(0, Math.min(idx, rowEls.length - 1));
-        const row = rowEls[focused];
-        row.classList.add('focused');
+        rowEls[focused].classList.add('focused');
+        return rowEls[focused];
+    }
 
-        // Выбранная передача всегда на одной высоте (ANCHOR от верха списка) — и у канала с архивом
-        // (много прошедших сверху), и без него (почти нет). Пустые вставки сверху и снизу дают место,
-        // чтобы и первая, и последняя передача могли встать туда же (просьба пользователя 12.11.2026).
+    /**
+     * Встать на передачу при открытии программы и смене канала: она всегда на одной высоте (ANCHOR от верха
+     * списка) — и у канала с архивом (много прошедших сверху), и без него (почти нет). Пустые вставки сверху
+     * и снизу дают место, чтобы и первая, и последняя передача могли встать туда же (просьба пользователя
+     * 12.11.2026). at — другая высота, px от верха: перерисовка после догрузки архива не сдвигает выбранную.
+     */
+    function placeFocus(idx, at) {
+        if (!rowEls.length) return;
+        const row = markFocus(idx);
         const view = listEl.clientHeight;
-        const anchor = Math.round(view * ANCHOR);
-        if (padTop) padTop.style.height = anchor + 'px';
-        if (padBottom) padBottom.style.height = Math.max(0, view - anchor - row.offsetHeight) + 'px';
+        const anchor = at === undefined ? Math.round(view * ANCHOR) : at;
+        padTop.style.height = Math.max(0, anchor) + 'px';
+        padBottom.style.height = Math.max(0, view - anchor - row.offsetHeight) + 'px';
         listEl.scrollTop = row.offsetTop - anchor;
+    }
+
+    /** Листание ▲▼: двигается выделение, а список стоит; у края экрана — прокручивается ровно до выбранной
+     *  передачи (просьба пользователя 27.12.2026). */
+    function stepFocus(idx) {
+        if (!rowEls.length) return;
+        const row = markFocus(idx);
+        const top = row.offsetTop;
+        const bottom = top + row.offsetHeight;
+        if (top < listEl.scrollTop) listEl.scrollTop = top;
+        else if (bottom > listEl.scrollTop + listEl.clientHeight) listEl.scrollTop = bottom - listEl.clientHeight;
+    }
+
+    /** На какой высоте сейчас выбранная передача (px от верха списка); нет её — undefined. */
+    function focusOffset() {
+        const row = rowEls[focused];
+        return row ? row.offsetTop - listEl.scrollTop : undefined;
     }
 
     /** Индекс передачи, идущей в момент at (или ближайшей после него; нет — последней). */
@@ -198,7 +222,7 @@ const ChannelEpgUI = (() => {
         const withArchive = ChannelStore.archiveDays(ch) > 0 && loadGuide;
         render(withArchive ? I18n.t('epg.loadingArchive') : '');
         listEl.scrollTop = 0;
-        setFocus(indexAt(opts.focusTime || AppClock.now()));
+        placeFocus(indexAt(opts.focusTime || AppClock.now()));
         if (!withArchive) return;
 
         if (opts.guideDelayMs) guideTimer = setTimeout(() => fetchGuide(seq, opts), opts.guideDelayMs);
@@ -211,17 +235,19 @@ const ChannelEpgUI = (() => {
             if (seq !== openSeq || !isOpen()) return;
             // остаёмся на той же передаче, на которой стоял фокус (пользователь мог уже полистать)
             const keep = programmes[focused] ? programmes[focused].start : (opts.focusTime || AppClock.now());
+            const at = focusOffset();
             programmes = list;
             focused = -1;
             render('');
-            setFocus(indexAt(keep));
+            placeFocus(indexAt(keep), at);
         }).catch(err => {
             if (seq !== openSeq || !isOpen()) return;
             console.warn('[EPG] архивная программа не загрузилась', err);
             const keep = focused;
+            const at = focusOffset();
             render(I18n.t('epg.archiveFailed'));
             focused = -1;
-            setFocus(keep);
+            placeFocus(keep, at);
         });
     }
 
@@ -251,7 +277,7 @@ const ChannelEpgUI = (() => {
         return isOpen() ? channel : null;
     }
 
-    function moveFocus(delta) { setFocus(focused + delta); }
+    function moveFocus(delta) { stepFocus(focused + delta); }
 
     /** onSelect(channel, programme | null): programme — только если её смотреть из архива. */
     function selectFocused() {

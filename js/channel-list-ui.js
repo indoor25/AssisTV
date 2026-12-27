@@ -163,6 +163,10 @@ const ChannelListUI = (() => {
         if (index === focusedRow) {
             el.classList.add('focused');
             if (mode === 'reorder') el.classList.add('reordering');
+            if (mode === 'browse') {   // намёк: ◄ — группы, ► — программа (просьба пользователя 27.12.2026)
+                el.appendChild(sideArrow('left'));
+                el.appendChild(sideArrow('right'));
+            }
         }
 
         if (channel.logo) {
@@ -188,6 +192,12 @@ const ChannelListUI = (() => {
 
         el.addEventListener('click', () => onSelect(channel));
         return el;
+    }
+
+    function sideArrow(side) {
+        const arrow = document.createElement('span');
+        arrow.className = 'side-arrow ' + side;
+        return arrow;
     }
 
     /** Прокручивает так, чтобы строка была видна, и перерисовывает окно. */
@@ -275,6 +285,7 @@ const ChannelListUI = (() => {
         logoInput.classList.remove('hidden');
         logoHint.textContent = I18n.t('list.logoHint', { name: channel.name });
         logoInput.value = channel.logo || '';
+        renderWindow();   // стрелки ◄► тут не работают — убрать
         logoInput.focus();
     }
     /** Пустое поле очищает правку и возвращает логотип из плейлиста/EPG. */
@@ -294,6 +305,7 @@ const ChannelListUI = (() => {
         logoInput.classList.add('hidden');
         logoInput.blur();
         logoHint.textContent = I18n.t('list.hint');
+        renderWindow();
     }
     function isEditingLogo() { return mode === 'logo-edit'; }
 

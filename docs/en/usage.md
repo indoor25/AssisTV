@@ -45,10 +45,12 @@ new Samsung remotes do not have them.
 | **OK, held for a second** | move the channel: ▲▼ move it inside its group, OK — done |
 
 While the guide is open you can scroll channels with ▲▼ — the guide follows the selected channel.
+The arrows on both sides of the selected channel are a reminder that ◄ and ► open more menus.
 
 ### TV guide of a channel
 
 - The current programme has a progress bar, past ones are dimmed.
+- **▲ ▼** move the highlight; the list scrolls when it reaches the edge of the screen.
 - **OK** on a past programme marked **"▶ replay"** — watch it from the archive.
 - **OK** on the current or a future one — watch the channel live.
 

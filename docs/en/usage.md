@@ -69,6 +69,14 @@ A full-screen page with all sections: one tile per playlist from the add-on ("TV
 - **◄ ►** — sections, **OK** — open, **▲** — "Settings", **RETURN** — exit.
 - **▼** — the **"Continue"** row: the last channel, unfinished movies and episodes, recent channels (those you stayed on
   for at least two minutes). OK starts it right away, a movie from where you stopped.
+- Further down are the **"Now playing"** (films) and **"Popular series"** rows from the TMDB catalogue. They need a free
+  `tmdb_key` in the add-on; without it there are no rows. The last tile, **"All"**, opens the full list, which loads more
+  by itself as you scroll.
+- **OK on a film** opens its card: description, rating, director, cast (▼). Meanwhile the player looks for the film in all
+  your sources. **"▶ Watch"** starts right away: in the voice-over you chose last time, otherwise the first one found.
+  **"Voice-over and source"** is the full list: where it is available, which voice-overs, what quality.
+- Not found anywhere — **"+ Watch later"**: once a source gets it, it shows up in that list.
+- For a series "Watch" opens the card of the source with its episodes. **RETURN** brings you back to the catalogue.
 - The menu can also open at start instead of the last channel, and its look can be changed — see "Settings" below.
 - **Your own icons and backgrounds**: Home Assistant → AssisTV → "Main menu pictures" → choose a file. Then on the TV:
   Settings → "Main menu" → they are at the end of the list, "Own: …".
@@ -222,6 +230,8 @@ OK or RETURN. What is there:
   - *Background* — glow in the section colour, starry sky, mountains, waves, city at night, your own picture or off;
   - *Section scrolling* — smooth, 3D carousel or no effects;
   - *"Continue" row* — show or hide;
+  - *TMDB film and series rows* — show or hide;
+  - *TMDB description language* — same as the player or any TMDB language (OK — full list);
   - *Icon* of every section — 14 built-in ones and your own;
 - **MQTT** — usually empty (the add-on issues the login); fill it in only if the TV does not connect to HA;
 - **On-screen clock** — right, left or off;

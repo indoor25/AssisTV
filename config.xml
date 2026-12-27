@@ -2,7 +2,7 @@
 <widget xmlns="http://www.w3.org/ns/widgets"
         xmlns:tizen="http://tizen.org/ns/widgets"
         id="https://indoor25.github.io/AssisTV"
-        version="1.5.1"
+        version="1.6.0"
         viewmodes="maximized">
     <tizen:application id="TzIptvPl01.IPTVTizen" package="TzIptvPl01" required_version="6.0"/>
     <!-- «Возобновить»: чтобы TV считал плеер последним источником и открывал его при включении -->

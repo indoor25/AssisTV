@@ -3,7 +3,9 @@
  * канал, недосмотренные фильмы), вверху «Настройки». Открывается по RETURN с ленты групп главного экрана и с главной
  * видеопортала; Настройки → «При запуске» — может быть и первым экраном.
  *
- * ◄► — плитки, ▼ — «Продолжить», ▲ — «Настройки», OK — открыть, RETURN — к плиткам, с плиток — выход (app.js).
+ * ◄► — плитки, ▼ — «Продолжить» и ленты фильмов, ▲ — «Настройки», OK — открыть, RETURN — к плиткам, с плиток — выход (app.js).
+ * Ленты (rows: [{kind, title, items: [{title, year, rating, poster}]}], js/catalog-ui.js) — ниже экрана: ▼ сдвигает всю
+ * страницу вверх одним transform, выбор в ленте — тоже только transform и opacity.
  *
  * items: [{ name, kind: 'tv' | 'vod', sub, state?: 'failed' | 'building' }]; resume: [{ title, sub, image, poster?, progress }].
  * Вид (setLook): effect — slide | cover | off; background — id из MenuArt или адрес своей картинки;
@@ -16,6 +18,8 @@ const MainMenuUI = (() => {
     const SIDE = 96;           // поля экрана
     const COVER_STEP = 400;    // расстояние между плитками в «обложках»
     const PARALLAX = 26;       // сдвиг фона на одну плитку, px
+    const POSTER_STEP = 254;   // .menu-poster: ширина и отступ
+    const ROWS_AT = 56;        // верх первой ленты, когда страница сдвинута
 
     let container = null;
     let glowEls = [];
@@ -31,17 +35,23 @@ const MainMenuUI = (() => {
     let hintEl = null;
     let tileEls = [];
     let resumeEls = [];
+    let pageEl = null;
+    let rowsEl = null;
+    let rowEls = [];           // [{strip, tiles}]
+    let builtRows = null;      // какие ленты уже нарисованы: меню обновляется часто, а постеры перечитывать незачем
 
     let items = [];
     let resume = [];
+    let rows = [];
+    let rowPos = [];           // выбранная плитка в каждой ленте
     let current = -1;
-    let zone = 'tiles';        // tiles | resume | settings
+    let zone = 'tiles';        // tiles | resume | settings | row0 | row1…
     let tileIdx = 0;
     let resumeIdx = 0;
     let look = { effect: 'slide', background: 'glow', icons: {} };
     let shownBackground = null;
     let onPick = () => {};
-    let opts = { onSettings: () => {}, onResume: () => {} };
+    let opts = { onSettings: () => {}, onResume: () => {}, onRowItem: () => {}, onRowAll: () => {}, onClose: () => {} };
 
     function div(cls, parent, text) {
         const el = document.createElement('div');
@@ -60,24 +70,28 @@ const MainMenuUI = (() => {
         glowEl = div('menu-glow', container);
         div('menu-shade', container);
 
-        const head = div('menu-head', container);
+        pageEl = div('menu-page', container);
+        const head = div('menu-head', pageEl);
         const logo = document.createElement('img');
         logo.src = 'icon.png';
         logo.alt = '';
         head.appendChild(logo);
         div('menu-brand', head, 'AssisTV');
         dateEl = div('menu-date', head);
-        settingsEl = div('menu-settings', container, '⚙  ' + I18n.t('home.settings'));
+        settingsEl = div('menu-settings', pageEl, '⚙  ' + I18n.t('home.settings'));
         settingsEl.addEventListener('click', () => { zone = 'settings'; activateFocused(); });
 
-        stageEl = div('menu-stage', container);
-        emptyEl = div('menu-empty', container, I18n.t('playlists.empty'));
+        stageEl = div('menu-stage', pageEl);
+        emptyEl = div('menu-empty', pageEl, I18n.t('playlists.empty'));
 
-        resumeEl = div('menu-resume', container);
+        resumeEl = div('menu-resume', pageEl);
         div('menu-resume-title', resumeEl, I18n.t('menu.continue'));
         resumeRow = div('menu-resume-row', resumeEl);
+        rowsEl = div('menu-rows', pageEl);
         hintEl = div('menu-hint', container);
     }
+
+    const rowOf = z => (z.indexOf('row') === 0 ? Number(z.slice(3)) : -1);
 
     // ───────────────────────── Рисование ─────────────────────────
 
@@ -142,6 +156,9 @@ const MainMenuUI = (() => {
             return el;
         });
 
+        buildRows();
+        container.classList.toggle('has-rows', rows.length > 0);
+
         dateEl.textContent = AppClock.local(AppClock.now()).toLocaleDateString(I18n.language(), { weekday: 'long', day: 'numeric', month: 'long' });
         emptyEl.classList.toggle('hidden', items.length > 0);
         resumeEl.classList.toggle('hidden', !resume.length);
@@ -151,6 +168,51 @@ const MainMenuUI = (() => {
         hintEl.textContent = I18n.t(!items.length ? 'playlists.hintEmpty' : resume.length ? 'menu.hintContinue' : 'menu.hint');
         paintScene();
         buildGlow();
+    }
+
+    function buildRows() {
+        const key = JSON.stringify(rows);
+        if (key === builtRows) return;
+        builtRows = key;
+        rowsEl.innerHTML = '';
+        rowEls = rows.map((r, n) => {
+            const box = div('menu-row', rowsEl);
+            div('menu-row-title', box, r.title);
+            const strip = div('menu-strip', box);
+            const click = i => () => { zone = 'row' + n; rowPos[n] = i; activateFocused(); };
+            const tiles = r.items.map((it, i) => {
+                const el = div('menu-poster', strip);
+                const pic = div('menu-poster-pic', el);
+                const img = document.createElement('img');
+                img.alt = '';
+                img.onerror = () => { img.style.display = 'none'; };
+                img.src = it.poster;
+                pic.appendChild(img);
+                if (it.rating) div('menu-poster-rating', pic, '★ ' + it.rating.toFixed(1));
+                div('menu-poster-frame', pic);
+                div('menu-poster-title', el, it.title);
+                div('menu-poster-year', el, it.year ? String(it.year) : '');
+                el.addEventListener('click', click(i));
+                return el;
+            });
+            const all = div('menu-poster menu-poster-all', strip);
+            const pic = div('menu-poster-pic', all);
+            div('menu-poster-all-text', pic, I18n.t('vod.all'));
+            div('menu-poster-frame', pic);
+            all.addEventListener('click', click(r.items.length));
+            return { strip, tiles: tiles.concat(all) };
+        });
+    }
+
+    function paintRows() {
+        const active = rowOf(zone);
+        rowEls.forEach((r, n) => {
+            const at = rowPos[n] || 0;
+            r.tiles.forEach((el, i) => el.classList.toggle('focused', n === active && i === at));
+            const max = Math.max(0, r.tiles.length * POSTER_STEP - (SCREEN_W - SIDE * 2));
+            r.strip.style.transform = 'translate3d(' + -Math.max(0, Math.min(max, (at - 3) * POSTER_STEP)) + 'px, 0, 0)';
+        });
+        pageEl.style.transform = 'translate3d(0, ' + (active < 0 ? 0 : ROWS_AT - rowsEl.offsetTop) + 'px, 0)';
     }
 
     function paintScene() {
@@ -241,6 +303,7 @@ const MainMenuUI = (() => {
         settingsEl.classList.toggle('focused', zone === 'settings');
         sceneEl.style.transform = 'translate3d(' + Math.round(-Math.min(tileIdx, 5) * PARALLAX) + 'px, 0, 0)';
         paintGlow();
+        paintRows();
     }
 
     // ───────────────────────── Открыть / обновить ─────────────────────────
@@ -253,19 +316,26 @@ const MainMenuUI = (() => {
     function fixFocus() {
         tileIdx = Math.max(0, Math.min(tileIdx, items.length - 1));
         resumeIdx = Math.max(0, Math.min(resumeIdx, resume.length - 1));
+        rowPos = rows.map((r, n) => Math.min(rowPos[n] || 0, r.items.length));
+        if (rowOf(zone) >= rows.length) zone = 'tiles';
         if (zone === 'resume' && !resume.length) zone = 'tiles';
         if (!items.length && zone === 'tiles') zone = resume.length ? 'resume' : 'settings';
     }
 
-    function open(data, pick) {
+    /** keep — вернулись из фильма, выбранного в ленте: показать то же место, а не начало. */
+    function open(data, pick, keep) {
         if (!container) return;
         items = data.items;
         resume = data.resume || [];
+        rows = data.rows || [];
         current = data.current;
         onPick = pick;
-        zone = 'tiles';
-        tileIdx = Math.max(0, data.current);
-        resumeIdx = 0;
+        if (!keep) {
+            zone = 'tiles';
+            tileIdx = Math.max(0, data.current);
+            resumeIdx = 0;
+            rowPos = [];
+        }
         fixFocus();
         container.classList.remove('hidden');
         document.body.classList.add('menu-open');
@@ -283,6 +353,7 @@ const MainMenuUI = (() => {
         const chosen = items[tileIdx] && items[tileIdx].name;
         items = data.items;
         resume = data.resume || [];
+        rows = data.rows || [];
         current = data.current;
         const at = items.findIndex(it => it.name === chosen);
         tileIdx = at >= 0 ? at : Math.max(0, wasEmpty ? data.current : tileIdx);
@@ -299,6 +370,7 @@ const MainMenuUI = (() => {
         if (!container) return;
         container.classList.add('hidden');
         document.body.classList.remove('menu-open');
+        opts.onClose();
     }
 
     function isOpen() { return !!container && !container.classList.contains('hidden'); }
@@ -309,16 +381,20 @@ const MainMenuUI = (() => {
     function moveHorizontal(delta) {
         if (zone === 'tiles') tileIdx = Math.max(0, Math.min(tileIdx + delta, items.length - 1));
         else if (zone === 'resume') resumeIdx = Math.max(0, Math.min(resumeIdx + delta, resume.length - 1));
+        else if (rowOf(zone) >= 0) {
+            const n = rowOf(zone);
+            rowPos[n] = Math.max(0, Math.min((rowPos[n] || 0) + delta, rows[n].items.length));   // последняя — «Все»
+        }
         paintFocus();
     }
 
     function moveVertical(delta) {
-        const zones = ['settings'].concat(items.length ? ['tiles'] : [], resume.length ? ['resume'] : []);
+        const zones = ['settings'].concat(items.length ? ['tiles'] : [], resume.length ? ['resume'] : [], rows.map((r, n) => 'row' + n));
         zone = zones[Math.max(0, Math.min(zones.indexOf(zone) + delta, zones.length - 1))];
         paintFocus();
     }
 
-    /** RETURN: из «Настроек» и «Продолжить» — к плиткам. false — уже на плитках, пора спрашивать про выход. */
+    /** RETURN: из «Настроек», «Продолжить» и лент — к плиткам. false — уже на плитках, пора спрашивать про выход. */
     function back() {
         if (zone === 'tiles' || !items.length) return false;
         zone = 'tiles';
@@ -329,7 +405,12 @@ const MainMenuUI = (() => {
     function activateFocused() {
         if (zone === 'settings') opts.onSettings();
         else if (zone === 'resume') opts.onResume(resume[resumeIdx]);
-        else if (items[tileIdx]) onPick(tileIdx);
+        else if (rowOf(zone) >= 0) {
+            const row = rows[rowOf(zone)];
+            const item = row.items[rowPos[rowOf(zone)] || 0];
+            if (item) opts.onRowItem(item);
+            else opts.onRowAll(row.kind);
+        } else if (items[tileIdx]) onPick(tileIdx);
     }
 
     return { init, setLook, open, update, close, isOpen, isEmpty, moveHorizontal, moveVertical, back, activateFocused };

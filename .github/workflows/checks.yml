@@ -31,6 +31,8 @@ jobs:
         run: node tools/vod-sources-test.js
       - name: Watch later
         run: node tools/watchlist-test.js
+      - name: TMDB catalogue
+        run: node tools/tmdb-test.js
       - name: Watch later from a phone (webhook addresses)
         run: node tools/phone-link-test.js
       - name: Main menu pictures

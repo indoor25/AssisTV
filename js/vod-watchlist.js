@@ -69,6 +69,15 @@ const VodWatchlist = (() => {
         });
     }
 
+    /** Добавить фильм из каталога TMDB: {kind, id, lang}. Аддон недоступен — исключение. */
+    async function addTmdb(tmdb) {
+        const b = await post({ action: 'add', tmdb });
+        if (!b || !b.ok) throw new Error((b && b.error) || 'failed');
+        take(b);
+        if (!Array.isArray(b.items)) await refresh();
+        return b;
+    }
+
     /** Убрать запись. Аддон недоступен — исключение. */
     async function remove(key) {
         const b = await post({ action: 'remove', key });
@@ -121,7 +130,7 @@ const VodWatchlist = (() => {
 
     function list() { return items.slice(); }
 
-    return { setAddonUrl, refresh, remove, recheck, find, findById, asItem, asItems, list };
+    return { setAddonUrl, refresh, addTmdb, remove, recheck, find, findById, asItem, asItems, list };
 })();
 
 if (typeof module !== 'undefined') module.exports = { VodWatchlist };

@@ -3,6 +3,19 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Player 1.6.0
+
+- Main menu: "Now playing" films and "Popular series" from TMDB under "Continue". "All" opens the full list with endless
+  scrolling. Needs add-on 2.24.0 and a `tmdb_key`; without a key the rows are not shown.
+- Film card with description, director and cast. The film is looked up in all sources at once: "Watch" starts it in the
+  voice-over chosen last time, "Voice-over and source" lists everything found. Not found — "Watch later".
+- Settings → "Main menu": show or hide the rows, language of TMDB descriptions (same as the player or any TMDB language).
+
+## Add-on 2.24.0
+
+- TMDB catalogue for the player: lists, cards with cast, languages, and a search for a film in every source.
+- "Watch later" accepts films from the TMDB catalogue.
+
 ## Player 1.5.1
 
 - Main menu: the small playlist window became a full-screen page with a tile per playlist. The idea of a start screen with

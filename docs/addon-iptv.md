@@ -115,6 +115,10 @@ kinopoisk_key: 01234567-89ab-cdef-0123-456789abcdef
 | `/vod/search?q=матрица` | TV | поиск фильма; `&src=<тип>` — в одном источнике |
 | `/vod/meta?title=&year=&kind=` | TV | рейтинг, жанры, описание |
 | `/vod/reviews?id=<id Кинопоиска>&page=1` | TV | рецензии |
+| `/tmdb/list?kind=movie&page=1&lang=ru` | TV | лента каталога TMDB (`movie` / `series`) |
+| `/tmdb/card?kind=&id=&lang=` | TV | карточка: описание, режиссёр, актёры |
+| `/tmdb/find?kind=&id=&src=<тип>` | TV | есть ли фильм у источника, его озвучки и качество |
+| `/tmdb/languages` | TV | языки описаний TMDB |
 | `/favorites.json`, `POST /favorites` | TV | избранное |
 | `/vod-sources.json`, `/vod-sources/<тип>.js` | TV | копии плагинов, отмеченных «без аддона» |
 | `POST /parental/check` | TV | проверка PIN родительского контроля |

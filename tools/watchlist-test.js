@@ -37,6 +37,10 @@ const wl=createWatchlist({file,log:()=>{},kp,vod,fetchImpl:async()=>({ok:false})
  const wl2=createWatchlist({file,log:()=>{},kp,vod});
  check(wl2.list().length===2,'перечитано с диска');
  check(wl.remove('kp:409424')&&wl.list().length===1,'remove');
+ // с карточки каталога TMDB: фильм известен точно, текст не разбирается
+ r=await wl.add('Рокки',{known:{key:'tmdb:movie:5',title:'Рокки — это я',originalTitle:'I Play Rocky',year:2026,kind:'movie',genres:['драма'],description:'Бокс',poster:'https://t/5.jpg'}});
+ check(r.ok&&r.item.key==='tmdb:movie:5'&&!r.item.kpId&&r.item.title==='Рокки — это я'&&r.item.posterLocal==='/local/tizen-iptv/posters/tmdb_movie_5.jpg','каталог TMDB');
+ check(wl.posterIds().includes('tmdb:movie:5'),'постер каталога закреплён');wl.remove('tmdb:movie:5');
  // без Кинопоиска
  const kp0={enabled:()=>false};
  const wl3=createWatchlist({file:file+'3',log:()=>{},kp:kp0,vod});

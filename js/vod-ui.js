@@ -1396,7 +1396,12 @@ const VodUI = (() => {
 
     function detailsKey(key) {
         const d = details;
-        if (key === 'back') return closeDetails();
+        if (key === 'back') {
+            closeDetails();
+            // карточку открыли из каталога в главном меню — туда же и возвращаемся
+            if (opts.onDetailsBack) opts.onDetailsBack();
+            return;
+        }
         if (key === 'enter' && d.zone === 'desc') { d.zone = 'buttons'; return renderDetails(); }
         if (key === 'enter') return activateDetails();
         if (d.zone === 'buttons') {

@@ -2222,8 +2222,17 @@ function watchPublic(item) {
 
 /** watchlist_add {text, by?} — прислали с телефона (webhook HA) или сказали голосом. */
 async function requestWatchlistAdd(msg) {
-    const text = String(msg.text || msg.query || '').trim();
-    const r = await watchlist.add(text, { by: msg.by });
+    let text = String(msg.text || msg.query || '').trim();
+    let known;
+    if (msg.tmdb && +msg.tmdb.id > 0) {   // с карточки каталога в плеере: фильм известен точно
+        const c = await tmdb.card({ kind: msg.tmdb.kind, id: +msg.tmdb.id, language: msg.tmdb.lang });
+        text = c.title;
+        known = {
+            key: `tmdb:${c.kind}:${c.id}`, title: c.title, originalTitle: c.original, year: c.year, kind: c.kind,
+            genres: c.genres, description: c.overview, poster: c.poster
+        };
+    }
+    const r = await watchlist.add(text, { by: msg.by, known });
     if (!r.ok) return { ok: false, error: r.error, text, message: tr('assist.watchNoTitle', { text: text.slice(0, 80) }) };
     syncFavoritePosterPins();
     const it = watchPublic(r.item);
@@ -3313,6 +3322,34 @@ const server = http.createServer(async (req, res) => {
                 description: p.get('desc') ? 'x' : ''
             });
             return sendJson(res, 200, { ok: true, enabled: true, meta });
+        }
+        /**
+         * Каталог TMDB в главном меню телевизора (tmdb.js):
+         *   /tmdb/list?kind=movie|series&page=1&lang=de — страница ленты
+         *   /tmdb/card?kind=movie&id=123&lang=de        — карточка с актёрами
+         *   /tmdb/find?kind=movie&id=123&lang=de&src=…  — тот же фильм у одного источника (TV спрашивает каждый
+         *                                                 отдельно и показывает найденное, не дожидаясь медленных)
+         *   /tmdb/languages                             — языки каталога для Настроек
+         * Нет ключа — enabled: false, и лент в меню нет.
+         */
+        if (url.startsWith('/tmdb/')) {
+            if (!tmdb.enabled()) return sendJson(res, 200, { ok: true, enabled: false });
+            const p = new URL(req.url, 'http://x').searchParams;
+            const q = { kind: p.get('kind') === 'series' ? 'series' : 'movie', id: +p.get('id'), page: +p.get('page'), language: p.get('lang') };
+            if ((url === '/tmdb/card' || url === '/tmdb/find') && !(q.id > 0)) return sendJson(res, 400, { ok: false, error: 'no_id' });
+            try {
+                if (url === '/tmdb/list') return sendJson(res, 200, Object.assign({ ok: true, enabled: true }, await tmdb.list(q)));
+                if (url === '/tmdb/card') return sendJson(res, 200, { ok: true, enabled: true, card: await tmdb.card(q) });
+                if (url === '/tmdb/languages') return sendJson(res, 200, { ok: true, enabled: true, languages: await tmdb.languages() });
+                if (url === '/tmdb/find') {
+                    const c = await tmdb.card(q);
+                    const found = await vod.find({ names: c.names, year: c.year, kind: c.kind, src: p.get('src') || undefined });
+                    return sendJson(res, 200, Object.assign({ ok: true, enabled: true }, found));
+                }
+            } catch (e) {
+                log(`каталог TMDB: ${url}: ${e.message}`);
+                return sendJson(res, 502, { ok: false, error: e.message });
+            }
         }
         /**
          * Рецензии зрителей Кинопоиска: /vod/reviews?id=<kpId>&page=1[&order=…]

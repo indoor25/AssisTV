@@ -33,6 +33,7 @@ const AboutUI = (() => {
         add('div', 'about-text', I18n.t('about.text'), left);
         add('div', 'about-label', I18n.t('about.source'), left);
         add('div', 'about-link', PROJECT_URL, left);
+        add('div', 'about-tmdb', I18n.t('about.tmdb'), left);
 
         const right = add('div', 'about-support');
         add('div', 'about-support-title', I18n.t('about.support'), right);

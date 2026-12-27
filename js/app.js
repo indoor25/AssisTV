@@ -57,6 +57,7 @@ function applySettings() {
     AddonClient.setAddonUrl(CONFIG.addonUrl);    // фильмы: плагины выполняет аддон (js/vod-client.js)
     VodFavorites.setAddonUrl(CONFIG.addonUrl);   // избранное видеопортала лежит в аддоне, общее на все TV
     VodWatchlist.setAddonUrl(CONFIG.addonUrl);   // «Посмотреть позже» — тоже
+    CONFIG.catalogLanguage = s.catalogLanguage;
     VodUI.setAddonUrl(CONFIG.addonUrl);          // рейтинги и рецензии аддон тоже берёт на себя
 }
 
@@ -605,6 +606,7 @@ function hideToast() {
 /** Настройки. Висящая плашка внизу закрыла бы кнопку «Сохранить» — убираем её. */
 function openSettings(opts) {
     hideToast();
+    refreshCatalogLanguages();
     refreshMenuAssets();   // картинки могли загрузить на странице аддона только что
     SettingsUI.open(CONFIG_DEFAULTS, opts);
 }
@@ -717,6 +719,11 @@ function refreshMenuAssets() {
     }, () => { /* без своих картинок */ });
 }
 
+/** Языки каталога TMDB — для списка в Настройках. */
+function refreshCatalogLanguages() {
+    AddonClient.loadCatalogLanguages(CONFIG.addonUrl).then(() => SettingsUI.refreshOptions(), () => { /* старый аддон или без ключа TMDB */ });
+}
+
 /** Ничего не играет и не открыто — можно показать главное меню при запуске. */
 function nothingOnScreen() {
     return !Player.getCurrentMedia() && !menuOpen() && !SettingsUI.isOpen() && !ExitDialogUI.isOpen() &&
@@ -736,12 +743,14 @@ function menuData() {
             state: p.failed ? 'failed' : p.ready === false ? 'building' : ''
         })),
         resume: CONFIG.menu.resume ? resumeItems() : [],
+        rows: CONFIG.menu.catalog ? CatalogUI.menuRows().map(r => ({ kind: r.kind, title: CatalogUI.rowTitle(r.kind), items: r.items })) : [],
         current: list.findIndex(p => p.name === viewPlaylist)
     };
 }
 
 /** Главное меню: RETURN на ленте групп главного экрана и на главной видеопортала, «При запуске» в Настройках. */
 function openPlaylistChooser() {
+    fromCatalog = false;
     applyMenuLook();
     MainMenuUI.open(menuData(), pickPlaylist);
 }
@@ -749,6 +758,39 @@ function openPlaylistChooser() {
 /** Плейлисты, каналы или «Продолжить» поменялись, а меню открыто — показать новое, не сбивая выбор. */
 function refreshPlaylistChooser() {
     if (MainMenuUI.isOpen()) MainMenuUI.update(menuData());
+}
+
+// Фильм или карточку источника открыли из каталога главного меню: RETURN ведёт обратно в карточку каталога
+let fromCatalog = false;
+
+const catalogSources = () => CONFIG.playlists.filter(p => p.kind === 'vod').map(p => ({ src: vodSourceType(p), name: p.name }))
+    .filter((s, i, all) => all.findIndex(x => x.src === s.src) === i);
+
+/** Выбрали, где смотреть: фильм включается сразу, у сериала открывается карточка источника — там серии. */
+function watchFromCatalog(o) {
+    if (!o.series) {
+        playVodFromHa({ id: o.id, title: o.title, stream: o.stream }).catch(() => { /* тост уже показан */ });
+        fromCatalog = true;
+        return;
+    }
+    MainMenuUI.close();
+    HomeUI.close();
+    openFavoriteFromOtherSource({
+        src: o.src, fid: VodSources.splitId(o.id).localId, title: o.title, poster: o.poster, year: o.year, type: 'multistream', fav: true
+    });
+    fromCatalog = true;
+}
+
+/** → true, если вернулись в каталог. */
+function backToCatalog() {
+    if (!fromCatalog || !CatalogUI.hasState()) return false;
+    fromCatalog = false;
+    hideToast();     // «Открываю…» уже не к месту
+    VodUI.hide();
+    applyMenuLook();
+    MainMenuUI.open(menuData(), pickPlaylist, true);
+    CatalogUI.show();
+    return true;
 }
 
 // «Продолжить» в главном меню: последний канал, недосмотренные фильмы, потом недавние каналы — всего RESUME_MAX
@@ -804,6 +846,7 @@ function playResumeItem(item) {
 /** index — в CONFIG.playlists. Главное меню и MQTT iptv/<tv_id>/set_playlist. */
 async function pickPlaylist(index) {
     const playlist = CONFIG.playlists[index];
+    fromCatalog = false;
     MainMenuUI.close();
     if (!playlist) return;
 
@@ -853,6 +896,7 @@ async function playVodFromHa(msg) {
     // плейлист того источника, которому принадлежит id (его же откроем на экране)
     const playlist = CONFIG.playlists.find(p => p.kind === 'vod' && vodSourceType(p) === src);
     if (!playlist) throw new Error('no_portal');
+    fromCatalog = false;
     SuggestUI.hide();   // выбрали голосом («включи второй») — подборку с экрана убираем
     saveVodPosition();
     closeOverlays();
@@ -948,12 +992,15 @@ function saveVodPosition() {
 
 /** RETURN при просмотре фильма — обратно на карточку, позиция запоминается. */
 function leaveVodPlayback() {
+    const media = Player.getCurrentMedia();
     saveVodPosition();
     cancelScrub();
     Player.stop();
     hidePlayState();
     closeOverlays();
     document.getElementById('vod-osd').classList.add('hidden');
+    // у сериала сначала карточка источника (серии), и уже из неё — в каталог
+    if (media && !media.series && backToCatalog()) return;
     VodUI.show();
 }
 
@@ -1834,7 +1881,20 @@ async function main() {
         onAddress: wizardAddress,
         onExit: () => ExitDialogUI.open()
     });
-    MainMenuUI.init(document.getElementById('main-menu'), { onSettings: () => openSettings(), onResume: playResumeItem });
+    MainMenuUI.init(document.getElementById('main-menu'), { 
+        onSettings: () => openSettings(),
+        onResume: playResumeItem,
+        onRowItem: CatalogUI.openCard,
+        onRowAll: CatalogUI.openList,
+        onClose: CatalogUI.hide
+    });
+    CatalogUI.init(document.getElementById('catalog-view'), {
+        addonUrl: () => CONFIG.addonUrl,
+        language: () => (CONFIG.catalogLanguage === 'auto' ? I18n.language() : CONFIG.catalogLanguage),
+        sources: catalogSources,
+        onWatch: watchFromCatalog,
+        onRows: refreshPlaylistChooser
+    });
     SuggestUI.init({
         // постеры лежат в аддоне под именем из id («portal:48357» → portal_48357.jpg), как у избранного
         posterUrl: id => AddonClient.base(CONFIG.addonUrl) + '/posters/' + String(id).replace(/[^\w-]+/g, '_') + '.jpg',
@@ -1843,6 +1903,7 @@ async function main() {
     VodUI.init(document.getElementById('vod-view'), {
         onPlay: startVod,
         onExit: openPlaylistChooser,
+        onDetailsBack: backToCatalog,
         onOtherSource: openFavoriteFromOtherSource
     });
     // Фильм кончился: следующая серия, если есть, иначе — обратно к описанию (как просмотренный).
@@ -2106,7 +2167,7 @@ async function main() {
             InfoPanelUI.close();
             if (ExitDialogUI.isOpen()) ExitDialogUI.activateFocused();
             // OK в поле с открытой клавиатурой — закончить ввод; иначе — открыть поле/нажать кнопку
-            else if (SettingsUI.isOpen()) { if (SettingsUI.isEditing()) SettingsUI.stopEditing(); else SettingsUI.activateFocused(); }
+            else if (SettingsUI.isOpen()) { if (SettingsUI.isEditing() && !SettingsUI.isPicking()) SettingsUI.stopEditing(); else SettingsUI.activateFocused(); }
             else if (MainMenuUI.isOpen()) MainMenuUI.activateFocused();
             else if (VodUI.isOpen()) VodUI.handleKey('enter');
             else if (HomeUI.isOpen()) HomeUI.activate();
@@ -2194,6 +2255,11 @@ async function main() {
                 }
                 if (name === 'onEnter') return activateNotice();
                 if (name === 'onBack') return hideNotice();
+            }
+            // каталог TMDB лежит поверх главного меню
+            if (CatalogUI.isOpen() && !PinDialogUI.isOpen() && !SettingsUI.isOpen() && !ExitDialogUI.isOpen()) {
+                if (name === 'wantsLongEnter') return false;
+                if (CatalogUI.handleKey(name)) return;
             }
             if (!PinDialogUI.isOpen()) return fn.apply(null, arguments);
             if (name === 'wantsLongEnter') return false;

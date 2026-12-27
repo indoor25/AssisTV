@@ -35,7 +35,11 @@ const SettingsUI = (() => {
             ] },
             { key: 'menuResume', label: I18n.t('settings.menuResume'), type: 'choice', options: [
                 { value: 'on', label: I18n.t('settings.show') }, { value: 'off', label: I18n.t('settings.hide') }
-            ] }
+            ] },
+            { key: 'menuCatalog', label: I18n.t('settings.menuCatalog'), type: 'choice', options: [
+                { value: 'on', label: I18n.t('settings.show') }, { value: 'off', label: I18n.t('settings.hide') }
+            ] },
+            { key: 'catalogLanguage', label: I18n.t('settings.catalogLanguage'), type: 'choice', list: true, options: catalogLanguageOptions() }
         ].concat(iconFields(), [
             { key: 'mqttHost', label: I18n.t('settings.mqttHost'), section: 'Home Assistant (MQTT)' },
             { key: 'mqttPort', label: 'MQTT port (WebSocket)' },
@@ -52,7 +56,8 @@ const SettingsUI = (() => {
 
     const CHOICE_DEFAULTS = {
         language: 'auto', clockPosition: 'right', timeOffset: '0',
-        menuStart: 'channel', menuBackground: 'glow', menuEffect: 'slide', menuResume: 'on'
+        menuStart: 'channel', menuBackground: 'glow', menuEffect: 'slide', menuResume: 'on',
+        menuCatalog: 'on', catalogLanguage: 'auto'
     };
     const ICON_KEY = 'icon:';   // поле значка: icon:<имя плейлиста>; в хранилище — menuIcons {имя: значок}
 
@@ -122,7 +127,18 @@ const SettingsUI = (() => {
             .concat(I18n.languages().map(l => ({ value: l.code, label: l.name })));
     }
 
+    /** «Как в плеере (Русский)», затем все языки TMDB; список приходит от аддона и помнится на телевизоре. */
+    function catalogLanguageOptions() {
+        const list = AddonClient.cachedCatalogLanguages();
+        const chosen = loadStored().catalogLanguage;
+        const options = [{ value: 'auto', label: I18n.t('settings.catalogLanguageAuto', { name: I18n.languageName(I18n.language()) }) }]
+            .concat(list.map(l => ({ value: l.code, label: l.name })));
+        if (chosen && !options.some(o => o.value === chosen)) options.push({ value: chosen, label: chosen });
+        return options;
+    }
+
     let container = null;
+    let picker = null;     // открытый список значений: {field, el, idx}
     let onSave = () => {};
     let onAbout = null;
     let getInfo = () => [];
@@ -156,6 +172,7 @@ const SettingsUI = (() => {
         if (stored.mqttPassword) mqtt.password = stored.mqttPassword;
         return {
             language: stored.language || CHOICE_DEFAULTS.language,
+            catalogLanguage: storedChoice(stored, 'catalogLanguage'),
             addonUrl: stored.addonUrl || defaults.addonUrl,
             mqtt,
             clock: {
@@ -167,6 +184,7 @@ const SettingsUI = (() => {
                 background: storedChoice(stored, 'menuBackground'),
                 effect: storedChoice(stored, 'menuEffect'),
                 resume: storedChoice(stored, 'menuResume') !== 'off',
+                catalog: storedChoice(stored, 'menuCatalog') !== 'off',
                 icons: stored.menuIcons || {}
             }
         };
@@ -294,19 +312,22 @@ const SettingsUI = (() => {
 
     function renderChoice(f) {
         const opt = f.options.find(o => o.value === choiceValues[f.key]) || f.options[0];
-        inputs[f.key].textContent = '◄  ' + opt.label + '  ►';
+        inputs[f.key].textContent = '◄  ' + opt.label + '  ►' + (f.list ? '   OK — ' + I18n.t('settings.wholeList') : '');
         if (f.preview) f.preview(previews[f.key], opt.value);
     }
 
     /** Список своих картинок догрузился, пока Настройки открыты: добавить их в переключатели, выбор не трогать. */
     function refreshOptions() {
         if (!isOpen()) return;
+        closePicker();
         FIELDS = fields().filter(f => inputs[f.key]);
-        FIELDS.filter(f => f.preview).forEach(renderChoice);
+        FIELDS.filter(f => f.preview || f.list).forEach(renderChoice);
     }
 
     /** ◄► на переключателе. Возвращает true, если нажатие обработано (фокус на переключателе). */
     function changeValue(delta) {
+        // в открытом списке ◄► — на экран вверх и вниз
+        if (picker) { moveFocus(delta * (PICKER_ROWS - 2)); return true; }
         const f = FIELDS.find(field => inputs[field.key] === focusables[focusIndex]);
         if (!f || f.type !== 'choice') return false;
         const idx = f.options.findIndex(o => o.value === choiceValues[f.key]);
@@ -334,6 +355,8 @@ const SettingsUI = (() => {
             menuBackground: choiceValues.menuBackground,
             menuEffect: choiceValues.menuEffect,
             menuResume: choiceValues.menuResume,
+            menuCatalog: choiceValues.menuCatalog,
+            catalogLanguage: choiceValues.catalogLanguage,
             menuIcons
         };
         // перезагружать плейлисты/MQTT нужно, только если менялись их адреса
@@ -353,14 +376,44 @@ const SettingsUI = (() => {
         onSave(values, sourcesChanged, error);
     }
 
+    const PICKER_ROWS = 18;    // строк по 60 px на экране
+
+    function openPicker(f) {
+        const el = document.createElement('div');
+        el.className = 'settings-picker';
+        container.appendChild(el);
+        picker = { field: f, el, idx: Math.max(0, f.options.findIndex(o => o.value === choiceValues[f.key])) };
+        paintPicker();
+    }
+
+    function paintPicker() {
+        const o = picker.field.options;
+        const top = Math.max(0, Math.min(picker.idx - 8, o.length - PICKER_ROWS));
+        picker.el.innerHTML = '';
+        o.slice(top, top + PICKER_ROWS).forEach((opt, i) => {
+            const row = document.createElement('div');
+            row.className = 'settings-picker-item' + (top + i === picker.idx ? ' focused' : '');
+            row.textContent = opt.label;
+            picker.el.appendChild(row);
+        });
+    }
+
+    function closePicker() {
+        if (!picker) return;
+        if (picker.el.parentNode) picker.el.parentNode.removeChild(picker.el);
+        picker = null;
+    }
+
     /** Если в поле открыта клавиатура — закрыть её (снять фокус с поля). */
     function stopEditing() {
+        closePicker();
         const active = document.activeElement;
         if (active && container.contains(active) && typeof active.blur === 'function') active.blur();
     }
 
     /** Идёт ли сейчас ввод текста в поле (фокус в <input> настроек, клавиатура на экране). */
     function isEditing() {
+        if (picker) return true;
         const active = document.activeElement;
         return !!active && active.tagName === 'INPUT' && !!container && container.contains(active);
     }
@@ -384,12 +437,21 @@ const SettingsUI = (() => {
     }
 
     function moveFocus(delta) {
+        if (picker) {
+            picker.idx = Math.max(0, Math.min(picker.idx + delta, picker.field.options.length - 1));
+            return paintPicker();
+        }
         setFocus(focusIndex + delta);
     }
 
     /** OK: на кнопке — нажать; на текстовом поле — начать ввод (фокус → клавиатура);
      *  на переключателе — следующее значение. */
     function activateFocused() {
+        if (picker) {
+            choiceValues[picker.field.key] = picker.field.options[picker.idx].value;
+            renderChoice(picker.field);
+            return closePicker();
+        }
         const el = focusables[focusIndex];
         if (!el) return;
         if (el.classList.contains('settings-btn')) { stopEditing(); el.click(); }
@@ -400,6 +462,7 @@ const SettingsUI = (() => {
         }
         else if (el.classList.contains('settings-choice')) {
             const f = FIELDS.find(field => inputs[field.key] === el);
+            if (f.list && f.options.length > 1) return openPicker(f);
             const idx = f.options.findIndex(o => o.value === choiceValues[f.key]);
             choiceValues[f.key] = f.options[(idx + 1) % f.options.length].value;
             renderChoice(f);
@@ -441,7 +504,7 @@ const SettingsUI = (() => {
     }
 
     return {
-        init, open, close, toggle, isOpen, moveFocus, activateFocused, changeValue,
+        init, open, close, toggle, isOpen, isPicking: () => !!picker, moveFocus, activateFocused, changeValue,
         isEditing, stopEditing, getEffectiveConfig, saveValues, languageOptions, refreshOptions
     };
 })();

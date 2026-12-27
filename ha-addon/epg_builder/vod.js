@@ -310,6 +310,92 @@ function createVod({ getSourceUrls, clientFor, wwwDir, log, tmdb, kp }) {
         };
     }
 
+    /** Высота кадра лучшей ссылки озвучки: {'1080': …, auto: …} → 1080; неизвестна — 0. */
+    const topQuality = s => Math.max(0, ...Object.keys((s && s.variants) || {}).map(k => parseInt(k, 10) || 0));
+
+    /**
+     * Фильм из каталога TMDB у одного источника. names — его названия на разных языках (лучшее первым), год
+     * известен точно, поэтому совпадение строгое: похожий фильм с другим названием человеку не нужен.
+     * → {src, matches: [{id, title, year, kind, season, quality, height, streams: [{id, name, height}]}]}
+     *
+     * matches несколько, когда источник держит сезоны или версии 4K отдельными записями.
+     */
+    async function find({ names, year, kind, src }) {
+        const wanted = (names || []).map(norm).filter(Boolean);
+        const series = kind === 'series';
+        const fits = i => {
+            // «Название / Original title» — оба имени в одной строке
+            const own = [i.title].concat(String(i.title || '').split(/\s*[\/|]\s*/))
+                .map(t => norm(cleanTitle(t))).filter(Boolean);
+            const exact = own.some(t => wanted.includes(t));
+            if (!exact) {
+                const close = own.some(t => wanted.some(w => ChannelMatch.score(
+                    ChannelMatch.analyze(w, false), ChannelMatch.analyze(t, false)) >= STRONG_SCORE));
+                // без года почти совпавшее название — это слишком часто другой фильм («Аватар» / «Аватар 2»)
+                if (!close || !year || !i.year || Math.abs(i.year - year) > 1) return false;
+            }
+            // сезоны выходят позже первой серии, поэтому у сериала год — только «не раньше»
+            if (year && i.year) return series ? i.year >= year - 1 : Math.abs(i.year - year) <= 1;
+            return exact;
+        };
+        // тип у источников бывает перепутан (фильм заведён сериалом), но свой тип важнее
+        const kindOf = i => (i.type === 'multistream' ? 'series' : 'movie');
+
+        const attempts = [];
+        const attempt = t => { if (t && !attempts.includes(t)) attempts.push(t); };
+        (names || []).slice(0, 4).forEach(name => {
+            attempt(String(name).trim());
+            // знаки у источника свои («Рокки — это я» / «Рокки: это я»), а ищет он часто подстрокой
+            const longest = norm(name).split(' ').sort((a, b) => b.length - a.length)[0];
+            if (/[^\p{L}\p{N}\s]/u.test(name) && longest.length >= 4) attempt(longest);
+        });
+        const found = new Map();
+        let type = src;
+        let failed = null;
+        for (const text of attempts) {
+            try {
+                const r = await sourceSearch(text, src);
+                type = r.type;
+                failed = null;
+                r.items.forEach(i => { if (i.fid != null && fits(i)) found.set(i.fid, i); });
+            } catch (e) {
+                if (e.message === 'no_portal') throw e;
+                failed = e;
+            }
+            if (found.size) break;
+        }
+        if (failed && !found.size) throw failed;
+
+        let items = [...found.values()];
+        if (items.some(i => kindOf(i) === kind)) items = items.filter(i => kindOf(i) === kind);
+        items.sort((a, b) => (seasonOf(a.title) || 0) - (seasonOf(b.title) || 0));
+        const matches = await Promise.all(items.slice(0, series ? 30 : 4).map(async i => {
+            const m = itemPublic(i, null, null, type);
+            const out = {
+                id: m.id, title: m.title, year: m.year, kind: m.kind, season: m.season, quality: m.quality,
+                height: i.uhd ? 2160 : 0, streams: []
+            };
+            if (m.kind === 'series') return out;   // озвучка и серии — в карточке источника
+            try {
+                const c = await source(type);
+                const d = await c.client.details(await c.client.itemById(i.fid));
+                if (d.episodes && d.episodes.length) { out.kind = 'series'; return out; }
+                const plays = s => !!(s && (s.url || Object.keys(s.variants || {}).length));
+                const streams = (d.streams || []).filter(plays);
+                // страница уже есть, а видео ещё нет (фильм анонсирован) — смотреть нечего
+                if (!streams.length && !plays(d.item)) return null;
+                out.height = Math.max(out.height, topQuality(d.item), ...streams.map(topQuality));
+                if (streams.length > 1) {
+                    out.streams = streams.map((s, n) => ({ id: s.id != null ? s.id : n, name: s.name || '', height: topQuality(s) }));
+                }
+            } catch (e) {
+                log(`источник ${type}: карточка «${i.title}»: ${e.message}`);
+            }
+            return out;
+        }));
+        return { src: type, matches: matches.filter(Boolean) };
+    }
+
     /** Типы настроенных источников в порядке настроек. */
     function sourceTypes() {
         const types = [];
@@ -443,7 +529,7 @@ function createVod({ getSourceUrls, clientFor, wwwDir, log, tmdb, kp }) {
         return Object.assign(out, await meta({ title: i.title, year: i.year, kind, description: out.description }));
     }
 
-    return { search, searchAll, info, details, meta, poster, cachedPoster, setPinnedPosters, source, MIN_SCORE, STRONG_SCORE };
+    return { search, searchAll, find, info, details, meta, poster, cachedPoster, setPinnedPosters, source, MIN_SCORE, STRONG_SCORE };
 }
 
 module.exports = { createVod, parseQuery, parseQuality, cleanTitle, stem };

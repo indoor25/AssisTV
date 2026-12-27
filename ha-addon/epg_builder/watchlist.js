@@ -164,7 +164,7 @@ function createWatchlist({ file, log, kp, vod, fetchImpl }) {
 
     /** id постеров списка — чтобы кеш их не вытеснял (vod.setPinnedPosters). */
     function posterIds() {
-        return items.map(i => i.found ? i.found.id : i.kpId ? 'kp:' + i.kpId : null).filter(Boolean);
+        return items.map(i => i.found ? i.found.id : i.kpId ? 'kp:' + i.kpId : /^tmdb:/.test(i.key) ? i.key : null).filter(Boolean);
     }
 
     const yearsClose = (a, b) => !a || !b || Math.abs(a - b) <= 1;
@@ -222,10 +222,16 @@ function createWatchlist({ file, log, kp, vod, fetchImpl }) {
      * Добавить присланное. → {ok, item, already} | {ok: false, error: 'no_title'}
      * by — откуда пришло (телефон, голос), только для журнала и подписи.
      */
-    async function add(text, { by } = {}) {
+    /**
+     * known — фильм уже известен точно (карточка каталога TMDB на телевизоре), угадывать его по тексту не нужно:
+     * {key, title, originalTitle, year, kind, genres, description, poster}.
+     */
+    async function add(text, { by, known } = {}) {
         const src = String(text || '').trim();
         if (!src) return { ok: false, error: 'no_title' };
-        const { meta, candidates, year } = await identify(src);
+        const { meta, candidates, year } = known
+            ? { meta: Object.assign({ id: null, rating: null, reviews: 0 }, known), candidates: [], year: known.year }
+            : await identify(src);
         const title = meta ? meta.title : candidates[0];
         if (!title) return { ok: false, error: 'no_title' };
         const y = meta ? meta.year : year;
@@ -238,7 +244,7 @@ function createWatchlist({ file, log, kp, vod, fetchImpl }) {
             }
         }
         const entry = {
-            key: meta ? 'kp:' + meta.id : found ? String(found.id) : 't:' + norm(title) + '|' + (y || ''),
+            key: known ? known.key : meta ? 'kp:' + meta.id : found ? String(found.id) : 't:' + norm(title) + '|' + (y || ''),
             text: src.slice(0, 500),
             title: meta ? meta.title : found ? found.title : title,
             originalTitle: (meta && meta.originalTitle) || '',
@@ -258,7 +264,7 @@ function createWatchlist({ file, log, kp, vod, fetchImpl }) {
         // постер: у источника — он уже в кеше после поиска; нет у источника — копия постера Кинопоиска
         if (found && found.poster && /^\/local\//.test(found.poster)) entry.posterLocal = found.poster;
         else if (meta && (meta.posterPreview || meta.poster)) {
-            entry.posterLocal = await vod.poster('kp:' + meta.id, meta.posterPreview || meta.poster).catch(() => null);
+            entry.posterLocal = await vod.poster(known ? known.key : 'kp:' + meta.id, meta.posterPreview || meta.poster).catch(() => null);
         }
         const prev = items.find(i => sameEntry(i, entry));
         if (prev) entry.addedAt = prev.addedAt;

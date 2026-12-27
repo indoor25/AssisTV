@@ -114,6 +114,10 @@ network) can read `/tvs.json` and the full `/status`.
 | `/vod/search?q=matrix` | TV | movie search; `&src=<type>` — in one source |
 | `/vod/meta?title=&year=&kind=` | TV | rating, genres, description |
 | `/vod/reviews?id=<Kinopoisk id>&page=1` | TV | reviews |
+| `/tmdb/list?kind=movie&page=1&lang=en` | TV | TMDB catalogue row (`movie` / `series`) |
+| `/tmdb/card?kind=&id=&lang=` | TV | card: description, director, cast |
+| `/tmdb/find?kind=&id=&src=<type>` | TV | whether a source has it, its voice-overs and quality |
+| `/tmdb/languages` | TV | TMDB description languages |
 | `/favorites.json`, `POST /favorites` | TV | favourites |
 | `/vod-sources.json`, `/vod-sources/<type>.js` | TV | copies of plugins marked "without the add-on" |
 | `POST /parental/check` | TV | checks the parental control PIN |

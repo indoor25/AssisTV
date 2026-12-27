@@ -26,7 +26,10 @@ const AddonClient = (() => {
     const SOURCES_KEY = 'tizeniptv.addon.sources.v1';
     const TOKEN_KEY = 'tizeniptv.addon.token.v1';   // {<адрес аддона>: токен} — у каждого аддона свой
     const MENU_ASSETS_KEY = 'tizeniptv.addon.menuAssets.v1';
+    const CATALOG_LANGUAGES_KEY = 'tizeniptv.addon.catalogLanguages.v1';
+    const CATALOG_ROWS_KEY = 'tizeniptv.addon.catalogRows.v1';
     const TIMEOUT_MS = 15000;
+    const FIND_TIMEOUT_MS = 45000;
 
     function readCache(key) {
         try { return JSON.parse(localStorage.getItem(key)); } catch (e) { return null; }
@@ -63,10 +66,11 @@ const AddonClient = (() => {
     }
 
     /** fetch с таймаутом: без него при лежащем Pi запрос висит минутами, а приложение ждёт. */
-    function request(url, opts) {
+    function request(url, opts, timeoutMs) {
+        const limit = timeoutMs || TIMEOUT_MS;
         opts = Object.assign({}, opts, { headers: authHeaders(url, opts && opts.headers) });
         return new Promise((resolve, reject) => {
-            const timer = setTimeout(() => reject(new Error(I18n.t('addon.timeout', { s: TIMEOUT_MS / 1000 }))), TIMEOUT_MS);
+            const timer = setTimeout(() => reject(new Error(I18n.t('addon.timeout', { s: limit / 1000 }))), limit);
             fetch(url, opts).then(res => {
                 clearTimeout(timer);
                 if (!res.ok) {
@@ -320,6 +324,30 @@ const AddonClient = (() => {
     }
     function cachedMenuAssets() { return readCache(MENU_ASSETS_KEY) || []; }
 
+    // Каталог TMDB (js/catalog-ui.js): ключ и кеш — в аддоне. Нет ключа — enabled: false, без items и card.
+    const catalogQuery = q => '?kind=' + q.kind + '&lang=' + encodeURIComponent(q.language || '') +
+        (q.id ? '&id=' + encodeURIComponent(q.id) : '') + (q.page ? '&page=' + q.page : '') + (q.src ? '&src=' + encodeURIComponent(q.src) : '');
+
+    /** Страница ленты: {kind, page, language} → {page, pages, items: [{id, kind, title, original, year, rating, poster}]}. */
+    async function loadCatalog(addonUrl, q) { return request(base(addonUrl) + '/tmdb/list' + catalogQuery(q)); }
+
+    /** {kind, id, language} → {card}: описание, режиссёр, актёры. */
+    async function loadCatalogCard(addonUrl, q) { return request(base(addonUrl) + '/tmdb/card' + catalogQuery(q)); }
+
+    /** Есть ли фильм у источника src → {matches: [{id, title, year, kind, season, quality, height, streams}]}. Источники бывают медленные. */
+    async function findCatalogItem(addonUrl, q) { return request(base(addonUrl) + '/tmdb/find' + catalogQuery(q), undefined, FIND_TIMEOUT_MS); }
+
+    /** Языки, на которых TMDB отдаёт описания → [{code, name}]. */
+    async function loadCatalogLanguages(addonUrl) {
+        const b = await request(base(addonUrl) + '/tmdb/languages');
+        const languages = (b && b.languages) || [];
+        if (languages.length) writeCache(CATALOG_LANGUAGES_KEY, languages);
+        return languages;
+    }
+    function cachedCatalogLanguages() { return readCache(CATALOG_LANGUAGES_KEY) || []; }
+    function cachedCatalogRows() { return readCache(CATALOG_ROWS_KEY); }
+    function cacheCatalogRows(value) { writeCache(CATALOG_ROWS_KEY, value); }
+
     /** PIN родительского контроля (js/parental.js) проверяет аддон. → {ok, error?, message?, retry_in?} */
     async function checkPin(addonUrl, tvId, pin) {
         return request(base(addonUrl) + '/parental/check', {
@@ -337,7 +365,8 @@ const AddonClient = (() => {
         writeCache(REG_KEY, cached);
     }
 
-    return { register, fetchPlaylists, loadVodSources, loadTvPlaylist, loadArchiveGuide, loadProgrammeInfo, loadVodMeta, loadVodReviews, loadMenuAssets, cachedMenuAssets, checkPin, cacheParental, base, authHeaders,
+    return { register, fetchPlaylists, loadVodSources, loadTvPlaylist, loadArchiveGuide, loadProgrammeInfo, loadVodMeta, loadVodReviews, loadMenuAssets, cachedMenuAssets, loadCatalog, loadCatalogCard, findCatalogItem,
+        loadCatalogLanguages, cachedCatalogLanguages, cachedCatalogRows, cacheCatalogRows, checkPin, cacheParental, base, authHeaders,
         offlineSource, vodCall, setAddonUrl };
 })();
 

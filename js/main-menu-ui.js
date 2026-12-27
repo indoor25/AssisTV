@@ -19,7 +19,8 @@ const MainMenuUI = (() => {
 
     let container = null;
     let glowEls = [];
-    let glowOn = 0;
+    let glowEl = null;
+    let glowKey = null;
     let sceneEl = null;
     let dateEl = null;
     let settingsEl = null;
@@ -54,9 +55,9 @@ const MainMenuUI = (() => {
         container = el;
         opts = Object.assign(opts, o);
         container.innerHTML = '';
-        // фон: картинка, поверх — свечение цветом раздела (два слоя: один гаснет, другой загорается)
+        // фон: картинка, поверх — свечение цветом раздела
         sceneEl = div('menu-scene', container);
-        glowEls = [div('menu-glow', container), div('menu-glow', container)];
+        glowEl = div('menu-glow', container);
         div('menu-shade', container);
 
         const head = div('menu-head', container);
@@ -108,13 +109,13 @@ const MainMenuUI = (() => {
             const c = MenuArt.colors(it.kind, nthOfKind(i));
             const el = div('menu-tile', stageEl);
             el.style.background = 'linear-gradient(145deg, ' + c[0] + ', ' + c[1] + ')';
-            div('menu-shine', el);
             fillIcon(div('menu-icon', el), i);
             if (i === current) div('menu-open-mark', el, I18n.t('playlists.open'));
             div('menu-name', el, it.name);
             div('menu-sub' + (it.state === 'failed' ? ' failed' : ''), el,
                 it.state === 'failed' ? I18n.t('playlists.failed') : it.state === 'building' ? I18n.t('playlists.building') : it.sub || '');
             div('menu-dim', el);
+            div('menu-frame', el);
             el.addEventListener('click', () => { zone = 'tiles'; tileIdx = i; activateFocused(); });
             return el;
         });
@@ -149,6 +150,7 @@ const MainMenuUI = (() => {
         container.classList.toggle('cover', look.effect === 'cover');
         hintEl.textContent = I18n.t(!items.length ? 'playlists.hintEmpty' : resume.length ? 'menu.hintContinue' : 'menu.hint');
         paintScene();
+        buildGlow();
     }
 
     function paintScene() {
@@ -186,18 +188,47 @@ const MainMenuUI = (() => {
         el.style.opacity = '';
     }
 
+    /**
+     * Свечение: по слою на каждый цвет, нарисованы заранее. При листании меняется только прозрачность — рисовать
+     * градиент на весь экран по каждому нажатию телевизору тяжело. Холст маленький, на экран его растягивает видеочип.
+     */
+    function buildGlow() {
+        const colors = items.map((it, i) => MenuArt.colors(it.kind, nthOfKind(i))[0]);
+        if (!colors.length) colors.push('#2f8cff');
+        const key = colors.join();
+        if (glowKey === key) return;
+        glowKey = key;
+        glowEl.innerHTML = '';
+        const made = {};
+        glowEls = colors.map(color => {
+            if (made[color]) return made[color];
+            const c = document.createElement('canvas');
+            c.className = 'menu-glow-layer';
+            c.width = 240;
+            c.height = 135;
+            const g = c.getContext('2d');
+            const rgb = [1, 3, 5].map(p => parseInt(color.substr(p, 2), 16)).join(',');
+            // cx, cy, радиусы (доли экрана), яркость
+            [[0.72, 0, 0.63, 0.88, 0.55], [0.08, 1, 0.72, 0.78, 0.32]].forEach(e => {
+                g.save();
+                g.translate(e[0] * c.width, e[1] * c.height);
+                g.scale(e[2] * c.width, e[3] * c.height);
+                const grad = g.createRadialGradient(0, 0, 0, 0, 0, 1);
+                grad.addColorStop(0, 'rgba(' + rgb + ',' + e[4] + ')');
+                grad.addColorStop(1, 'rgba(' + rgb + ',0)');
+                g.fillStyle = grad;
+                g.fillRect(-1, -1, 2, 2);
+                g.restore();
+            });
+            made[color] = c;
+            glowEl.appendChild(c);
+            return c;
+        });
+    }
+
     function paintGlow() {
-        const it = items[tileIdx];
-        const color = it ? MenuArt.colors(it.kind, nthOfKind(tileIdx))[0] : '#2f8cff';
-        if (glowEls[glowOn].dataset.color === color) return;
-        glowOn = 1 - glowOn;
-        const el = glowEls[glowOn];
-        const rgb = [1, 3, 5].map(p => parseInt(color.substr(p, 2), 16)).join(',');
-        el.dataset.color = color;
-        el.style.background = 'radial-gradient(ellipse at 72% 0%, rgba(' + rgb + ',0.55) 0%, rgba(' + rgb + ',0) 62%), ' +
-            'radial-gradient(ellipse at 8% 100%, rgba(' + rgb + ',0.32) 0%, rgba(' + rgb + ',0) 55%)';
-        el.classList.add('on');
-        glowEls[1 - glowOn].classList.remove('on');
+        const on = glowEls[tileIdx] || glowEls[0];
+        glowEls.forEach(el => el.classList.toggle('on', el === on));
     }
 
     function paintFocus() {

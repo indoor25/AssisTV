@@ -255,10 +255,12 @@ body.home-open #clock, body.home-open #clock.left { left: auto; right: var(--hom
 #main-menu.bg-off { background: #000; }
 body.menu-open #clock { z-index: 86; top: 42px; }
 body.menu-open #clock.left { left: auto; right: 40px; }
-.menu-scene { position: absolute; top: 0; left: 0; width: 2080px; height: 1080px; background-size: cover; background-position: center; transition: transform 0.6s ease-out; }
-.menu-glow { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 0.7s; }
-.menu-glow.on { opacity: 1; }
-#main-menu.bg-picture .menu-glow.on { opacity: 0.35; }
+.menu-scene { position: absolute; top: 0; left: 0; width: 2080px; height: 1080px; background-size: cover; background-position: center; transition: transform 0.4s ease-out; will-change: transform; }
+/* при листании меняются только transform и opacity готовых слоёв — без перерисовки, иначе TV запаздывает */
+.menu-glow { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; }
+.menu-glow-layer { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; opacity: 0; transition: opacity 0.35s; will-change: opacity; }
+.menu-glow-layer.on { opacity: 1; }
+#main-menu.bg-picture .menu-glow-layer.on { opacity: 0.35; }
 #main-menu.bg-off .menu-glow { display: none; }
 .menu-shade { position: absolute; top: 0; left: 0; width: 1920px; height: 1080px; background: linear-gradient(to bottom, rgba(0,0,0,0.45), rgba(0,0,0,0.05) 30%, rgba(0,0,0,0.15) 60%, rgba(0,0,0,0.65)); }
 .menu-head { position: absolute; top: 40px; left: 96px; height: 64px; display: flex; align-items: center; }
@@ -269,29 +271,24 @@ body.menu-open #clock.left { left: auto; right: 40px; }
 .menu-settings.focused { background: #2f7bff; border-color: #fff; }
 .menu-stage { position: absolute; top: 196px; left: 0; width: 1920px; height: 420px; perspective: 1500px; }
 #main-menu.no-resume .menu-stage { top: 320px; }
-.menu-tile { position: absolute; top: 0; left: 0; width: 500px; height: 420px; box-sizing: border-box; padding: 40px 44px; border: 4px solid rgba(255,255,255,0.08); border-radius: 30px; overflow: hidden; box-shadow: 0 18px 44px rgba(0,0,0,0.45); transition: transform 0.32s cubic-bezier(0.2, 0.8, 0.3, 1), opacity 0.32s; }
-.menu-tile.focused { border-color: #fff; }
+.menu-tile { position: absolute; top: 0; left: 0; width: 500px; height: 420px; box-sizing: border-box; padding: 40px 44px; border: 4px solid rgba(255,255,255,0.08); border-radius: 30px; box-shadow: 0 14px 28px rgba(0,0,0,0.4); transition: transform 0.24s cubic-bezier(0.2, 0.8, 0.3, 1); will-change: transform; }
+.menu-frame { position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px; border: 4px solid #fff; border-radius: 30px; opacity: 0; will-change: opacity; }
+.menu-tile.focused .menu-frame { opacity: 1; }
 /* невыбранные затемняет слой сверху, а не прозрачность: сквозь плитку не должны просвечивать фон и соседние */
-.menu-dim { position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px; background: #05070f; opacity: 0.36; transition: opacity 0.32s; }
+.menu-dim { position: absolute; top: -4px; left: -4px; right: -4px; bottom: -4px; background: #05070f; border-radius: 30px; opacity: 0.36; transition: opacity 0.24s; will-change: opacity; }
 .menu-tile.chosen .menu-dim { opacity: 0.16; }
 .menu-tile.focused .menu-dim { opacity: 0; }
-.menu-icon { width: 132px; height: 132px; transform-origin: 0 100%; transition: transform 0.4s cubic-bezier(0.2, 1.6, 0.4, 1); }
-.menu-tile.focused .menu-icon { transform: scale(1.14); }
+.menu-icon { width: 132px; height: 132px; }
 .menu-icon svg, .menu-icon img { width: 100%; height: 100%; object-fit: contain; display: block; }
 .menu-open-mark { position: absolute; top: 34px; right: 34px; padding: 6px 16px; border-radius: 20px; background: rgba(0,0,0,0.3); font-size: 20px; }
 .menu-name { position: absolute; left: 44px; right: 44px; bottom: 88px; font-size: 46px; line-height: 52px; max-height: 104px; overflow: hidden; font-weight: bold; text-shadow: 0 2px 8px rgba(0,0,0,0.35); }
 .menu-sub { position: absolute; left: 44px; right: 44px; bottom: 40px; font-size: 26px; line-height: 34px; opacity: 0.9; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .menu-sub.failed { white-space: normal; bottom: 16px; font-size: 23px; line-height: 28px; color: #ffe0b0; }
-/* блик пробегает по плитке, когда на неё встали */
-.menu-shine { position: absolute; top: -40px; left: 0; width: 140px; height: 520px; background: linear-gradient(to right, rgba(255,255,255,0), rgba(255,255,255,0.28), rgba(255,255,255,0)); transform: translateX(-260px) rotate(16deg); }
-.menu-tile.focused .menu-shine { animation: menu-shine 0.9s ease-out 0.1s 1; }
-@keyframes menu-shine { from { transform: translateX(-260px) rotate(16deg); } to { transform: translateX(640px) rotate(16deg); } }
 #main-menu.cover .menu-dim { opacity: 0.5; }
 #main-menu.cover .menu-tile.chosen .menu-dim { opacity: 0.16; }
 #main-menu.cover .menu-tile.focused .menu-dim { opacity: 0; }
-#main-menu.no-effects .menu-tile, #main-menu.no-effects .menu-dim, #main-menu.no-effects .menu-icon, #main-menu.no-effects .menu-scene, #main-menu.no-effects .menu-glow,
-#main-menu.still .menu-tile, #main-menu.still .menu-icon, #main-menu.still .menu-scene { transition: none; }
-#main-menu.no-effects .menu-shine { display: none; }
+#main-menu.no-effects .menu-tile, #main-menu.no-effects .menu-dim, #main-menu.no-effects .menu-scene, #main-menu.no-effects .menu-glow-layer,
+#main-menu.still .menu-tile, #main-menu.still .menu-scene { transition: none; }
 .menu-empty { position: absolute; top: 440px; left: 260px; width: 1400px; text-align: center; font-size: 34px; line-height: 48px; opacity: 0.9; }
 .menu-resume { position: absolute; top: 706px; left: 96px; width: 1728px; }
 .menu-resume-title { font-size: 30px; font-weight: bold; margin-bottom: 20px; }

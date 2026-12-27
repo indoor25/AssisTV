@@ -3,7 +3,7 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
-## Player 1.5.0
+## Player 1.5.1
 
 - Main menu: the small playlist window became a full-screen page with a tile per playlist. The idea of a start screen with
   big tiles comes from @larsoss (#1).

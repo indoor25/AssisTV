@@ -342,7 +342,7 @@ body.menu-open #clock.left { left: auto; right: 40px; }
 .catalog-source { position: absolute; top: 16px; right: 20px; font-size: 20px; opacity: 0.5; }
 .catalog-card { padding-top: 60px; background: #0a0d14; }
 .catalog-people { margin-top: 20px; font-size: 24px; line-height: 32px; min-height: 32px; max-height: 64px; overflow: hidden; opacity: 0.75; }
-.catalog-card .vod-details-info { padding-right: 40px; height: 960px; }
+.catalog-card .vod-details-info { padding-right: 40px; height: 920px; }
 .catalog-card .vod-details-info > .catalog-desc { margin: 18px 0 24px; max-height: 226px; }
 .catalog-card .vod-details-info > .catalog-desc.focused { max-height: 340px; }
 .catalog-card .vod-details-buttons { margin-bottom: 14px; }

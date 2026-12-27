@@ -67,7 +67,7 @@ function source(items, extra = {}) {
             if (extra.fail) throw new Error('timeout');
             return { items: items.filter(i => i.title.toLowerCase().includes(text.toLowerCase())) };
         },
-        itemById: async fid => items.find(i => i.fid === fid),
+        itemById: async fid => items.find(i => String(i.fid) === String(fid)),
         details: async i => ({ item: i.soon ? i : Object.assign({ url: 'u' }, i), episodes: [], streams: i.streams || [] })
     };
 }
@@ -144,7 +144,10 @@ function vodWith(sources) {
     r = await vod.find({ names: ['Аватар'], year: 2009, kind: 'movie', src: 'aa' });
     check(r.matches.length === 0, 'похожее без года — не то');
     r = await vod.find({ names: ['Анонс'], year: 2027, kind: 'movie', src: 'aa' });
-    check(r.matches.length === 0, 'страница есть, видео ещё нет — не найдено');
+    check(r.matches.length === 0 && r.soon === true, 'страница есть, видео ещё нет — soon');
+    check(!(await vod.hasVideo('aa:90')) && await vod.hasVideo('aa:1') && await vod.hasVideo('cc:1'), 'hasVideo: анонс — нет, фильм — да, источник молчит — да');
+    r = await vod.find({ names: ['Нет такого'], year: 2027, kind: 'movie', src: 'aa' });
+    check(!r.matches.length && !r.soon, 'нет совсем — без soon');
     check(await vod.find({ names, year: 2026, kind: 'movie', src: 'cc' }).then(() => false, () => true), 'источник не ответил — ошибка, а не «нет»');
 
     console.log(`${ok} ok, ${bad} fail`);

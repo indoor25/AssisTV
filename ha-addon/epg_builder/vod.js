@@ -380,7 +380,6 @@ function createVod({ getSourceUrls, clientFor, wwwDir, log, tmdb, kp }) {
                 const c = await source(type);
                 const d = await c.client.details(await c.client.itemById(i.fid));
                 if (d.episodes && d.episodes.length) { out.kind = 'series'; return out; }
-                const plays = s => !!(s && (s.url || Object.keys(s.variants || {}).length));
                 const streams = (d.streams || []).filter(plays);
                 // страница уже есть, а видео ещё нет (фильм анонсирован) — смотреть нечего
                 if (!streams.length && !plays(d.item)) return null;
@@ -393,7 +392,24 @@ function createVod({ getSourceUrls, clientFor, wwwDir, log, tmdb, kp }) {
             }
             return out;
         }));
-        return { src: type, matches: matches.filter(Boolean) };
+        const playable = matches.filter(Boolean);
+        // soon — фильм у источника значится, но без видео: на экране это не то же самое, что «не нашли»
+        return Object.assign({ src: type, matches: playable }, matches.length && !playable.length ? { soon: true } : {});
+    }
+
+    /** Есть ли что включать: своя ссылка или варианты по качеству. */
+    function plays(s) { return !!(s && (s.url || Object.keys(s.variants || {}).length)); }
+
+    /** Есть что включать или у источника пока только страница-анонс; не ответил — считаем, что есть. */
+    async function hasVideo(id) {
+        const { type, localId } = VodSources.splitId(id);
+        try {
+            const { client } = await source(type);
+            const d = await client.details(await client.itemById(localId));
+            return !!((d.episodes || []).length || (d.streams || []).some(plays) || plays(d.item));
+        } catch (e) {
+            return true;
+        }
     }
 
     /** Типы настроенных источников в порядке настроек. */
@@ -529,7 +545,7 @@ function createVod({ getSourceUrls, clientFor, wwwDir, log, tmdb, kp }) {
         return Object.assign(out, await meta({ title: i.title, year: i.year, kind, description: out.description }));
     }
 
-    return { search, searchAll, find, info, details, meta, poster, cachedPoster, setPinnedPosters, source, MIN_SCORE, STRONG_SCORE };
+    return { search, searchAll, find, hasVideo, info, details, meta, poster, cachedPoster, setPinnedPosters, source, MIN_SCORE, STRONG_SCORE };
 }
 
 module.exports = { createVod, parseQuery, parseQuality, cleanTitle, stem };

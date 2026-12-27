@@ -1904,6 +1904,7 @@ async function main() {
         onPlay: startVod,
         onExit: openPlaylistChooser,
         onDetailsBack: backToCatalog,
+        catalogLanguage: () => (CONFIG.catalogLanguage === 'auto' ? I18n.language() : CONFIG.catalogLanguage),
         onOtherSource: openFavoriteFromOtherSource
     });
     // Фильм кончился: следующая серия, если есть, иначе — обратно к описанию (как просмотренный).

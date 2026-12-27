@@ -214,6 +214,7 @@ const CatalogUI = (() => {
         const sources = opts.sources();
         c.options = [];
         c.failed = 0;
+        c.soon = [];
         c.searched = true;
         c.pending = sources.length;
         c.sources = sources;
@@ -223,6 +224,7 @@ const CatalogUI = (() => {
                 kind: c.item.kind, id: c.item.id, language: opts.language(), src: s.src
             }).then(r => {
                 found[n] = [].concat.apply([], ((r && r.matches) || []).map(m => optionsOf(m, s)));
+                if (r && r.soon && c.found === found) c.soon.push(s.name);
             }).catch(() => { c.failed++; }).then(() => {
                 c.pending--;
                 // без повтора: «Поискать снова» запускает новый поиск с новым набором
@@ -288,6 +290,7 @@ const CatalogUI = (() => {
         }
         if (c.pending) return I18n.t('catalog.searchingIn', { list: c.sources.map(s => s.name).join(', ') });
         if (!c.sources || !c.sources.length) return I18n.t('catalog.noSources');
+        if (c.soon.length) return I18n.t('catalog.soon', { list: c.soon.join(', ') });
         return I18n.t(c.failed ? 'catalog.sourcesFailed' : 'catalog.notFound');
     }
 
@@ -351,12 +354,7 @@ const CatalogUI = (() => {
         if (f.runtime) chip(duration(f.runtime));
         if (f.seasons) chip(I18n.t('catalog.seasons', { n: f.seasons }));
         (f.genres || []).slice(0, 3).forEach(g => chip(g));
-        const people = [];
-        if (f.original && f.original !== f.title) people.push(f.original);
-        if (f.directors && f.directors.length) {
-            people.push(I18n.t(f.kind === 'series' ? 'catalog.creator' : 'catalog.director', { names: f.directors.join(', ') }));
-        }
-        el('catalog-people', info, people.join('  ·  '));
+        el('catalog-people', info, peopleText(f, f.title));
 
         const desc = el('vod-details-desc catalog-desc' + (c.zone === 'desc' ? ' focused' : ''), info,
             c.error ? I18n.t('catalog.failed', { error: c.error }) : c.loading ? I18n.t('common.loading') : f.overview || I18n.t('info.noDesc'));
@@ -374,19 +372,9 @@ const CatalogUI = (() => {
 
         if (f.cast && f.cast.length) {
             el('catalog-cast-title', info, I18n.t('catalog.cast'));
-            if (!c.castStrip) {
-                c.castStrip = el('catalog-cast-strip');
-                f.cast.forEach(p => {
-                    const a = el('catalog-actor', c.castStrip);
-                    const photo = el('catalog-photo', a);
-                    el('catalog-initials', photo, p.name.split(' ').map(w => w.charAt(0)).slice(0, 2).join(''));
-                    picture(photo, p.photo);
-                    el('catalog-actor-name', a, p.name);
-                    el('catalog-actor-role', a, p.role);
-                });
-            }
+            if (!c.castStrip) c.castStrip = castStrip(f.cast);
             el('catalog-cast', info).appendChild(c.castStrip);
-            paintCast(c);
+            paintCast(c.castStrip, c.cast, c.zone === 'cast');
         }
 
         desc.scrollTop = c.desc;
@@ -397,11 +385,36 @@ const CatalogUI = (() => {
         renderPicker();
     }
 
-    function paintCast(c) {
-        const people = c.castStrip.children;
-        for (let i = 0; i < people.length; i++) people[i].classList.toggle('focused', c.zone === 'cast' && i === c.cast);
-        const first = Math.max(0, Math.min(c.cast - Math.floor(CAST_VISIBLE / 2), people.length - CAST_VISIBLE));
-        c.castStrip.style.transform = 'translate3d(' + (-first * CAST_STEP) + 'px, 0, 0)';
+    // Строка «оригинал · режиссёр» и лента актёров — общие с карточкой источника (js/vod-ui.js)
+
+    /** full — ответ /tmdb/card; title — как фильм подписан на экране (оригинал не повторяем). */
+    function peopleText(full, title) {
+        const people = [];
+        if (full.original && full.original !== title) people.push(full.original);
+        if (full.directors && full.directors.length) {
+            people.push(I18n.t(full.kind === 'series' ? 'catalog.creator' : 'catalog.director', { names: full.directors.join(', ') }));
+        }
+        return people.join('  ·  ');
+    }
+
+    function castStrip(cast) {
+        const strip = el('catalog-cast-strip');
+        cast.forEach(p => {
+            const a = el('catalog-actor', strip);
+            const photo = el('catalog-photo', a);
+            el('catalog-initials', photo, p.name.split(' ').map(w => w.charAt(0)).slice(0, 2).join(''));
+            picture(photo, p.photo);
+            el('catalog-actor-name', a, p.name);
+            el('catalog-actor-role', a, p.role);
+        });
+        return strip;
+    }
+
+    function paintCast(strip, idx, focused) {
+        const people = strip.children;
+        for (let i = 0; i < people.length; i++) people[i].classList.toggle('focused', focused && i === idx);
+        const first = Math.max(0, Math.min(idx - Math.floor(CAST_VISIBLE / 2), people.length - CAST_VISIBLE));
+        strip.style.transform = 'translate3d(' + (-first * CAST_STEP) + 'px, 0, 0)';
     }
 
     function closeCard() {
@@ -425,7 +438,7 @@ const CatalogUI = (() => {
         } else if (c.zone === 'cast') {
             if (key === 'left' || key === 'right') {
                 c.cast = Math.max(0, Math.min(cast.length - 1, c.cast + (key === 'left' ? -1 : 1)));
-                return paintCast(c);
+                return paintCast(c.castStrip, c.cast, true);
             }
             if (key === 'up') c.zone = 'buttons';
         } else {
@@ -518,7 +531,7 @@ const CatalogUI = (() => {
         return true;
     }
 
-    return { init, menuRows, openList, openCard, show, hide, isOpen, hasState, handleKey, rowTitle };
+    return { init, menuRows, openList, openCard, show, hide, isOpen, hasState, handleKey, rowTitle, peopleText, castStrip, paintCast };
 })();
 
 if (typeof module !== 'undefined') module.exports = { CatalogUI };

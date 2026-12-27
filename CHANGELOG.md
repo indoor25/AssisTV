@@ -3,6 +3,17 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Player 1.6.1
+
+- Film card of a source looks like the TMDB one: original title, director and cast under the description. Everything it had
+  stays: both ratings, voice-overs, quality, reviews, favourites, episodes. Needs a `tmdb_key` in the add-on.
+- Film card from the main menu: when a source has only an announcement without a video, the card says so.
+
+## Add-on 2.24.1
+
+- TMDB films: a source page without a video is reported as an announcement, not as "not found".
+- "Watch later": an announced film stays in the waiting list until a source really has the video.
+
 ## Player 1.6.0
 
 - Main menu: "Now playing" films and "Popular series" from TMDB under "Continue". "All" opens the full list with endless

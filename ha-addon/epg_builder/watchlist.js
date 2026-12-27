@@ -176,6 +176,8 @@ function createWatchlist({ file, log, kp, vod, fetchImpl }) {
                 const r = await vod.searchAll(t + (year ? ' ' + year : ''), { limit: 5 });
                 const b = r.best;
                 if (b && yearsClose(year, b.year)) {
+                    // у источника пока только анонс — ждём дальше, а не показываем как готовый к просмотру
+                    if (vod.hasVideo && !(await vod.hasVideo(b.id))) continue;
                     return { id: b.id, src: b.src, title: b.title, year: b.year || null, kind: b.kind, quality: b.quality || '', poster: b.poster || null };
                 }
             } catch (e) {

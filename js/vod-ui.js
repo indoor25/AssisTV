@@ -319,9 +319,17 @@ const VodUI = (() => {
     function openMissing(item) {
         details = {
             item, full: item, episodes: [], loading: false, error: null, missing: true,
-            zone: 'buttons', btnIdx: 0, epIdx: 0, epFirstRow: 0, meta: item.kp || {}
+            zone: 'buttons', btnIdx: 0, epIdx: 0, epFirstRow: 0, castIdx: 0, meta: item.kp || {}
         };
         render();
+        const d = details;
+        const tmdb = /^tmdb:(movie|series):(\d+)$/.exec(item.wl || '');
+        if (tmdb) loadPeople(d, tmdb[1], tmdb[2]);
+        else if (addonUrl) {
+            AddonClient.loadVodMeta(addonUrl, {
+                title: item.title, year: item.year, kind: isSeries(d) ? 'series' : 'movie', hasDescription: true
+            }).then(r => { if (r && r.meta) loadPeople(d, r.meta.tmdbKind, r.meta.tmdbId); }).catch(() => { /* карточка уже показана */ });
+        }
     }
 
     async function removeWatch(d, entry) {
@@ -690,8 +698,21 @@ const VodUI = (() => {
                 description: d.full.description || r.meta.description || ''
             });
             renderDetails();
+            loadPeople(d, r.meta.tmdbKind, r.meta.tmdbId);
         }).catch(() => { /* карточка уже показана — молча без рейтинга */ });
     }
+
+    /** Оригинальное название, режиссёр и актёры — та же карточка TMDB, что у каталога в главном меню. */
+    function loadPeople(d, kind, id) {
+        if (!id) return;
+        AddonClient.loadCatalogCard(addonUrl, { kind, id, language: opts.catalogLanguage() }).then(r => {
+            if (details !== d || !r || !r.card) return;
+            d.people = r.card;
+            renderDetails();
+        }).catch(() => { /* без актёров карточка такая же, как раньше */ });
+    }
+
+    const castOf = d => (d.people && d.people.cast) || [];
 
     /**
      * Нажали плитку. Запись избранного из другого источника этот экран открыть не может (у каждого
@@ -713,7 +734,7 @@ const VodUI = (() => {
             : Promise.resolve(item);
         const d = {
             item, full: item, episodes: [], loading: true, error: null,
-            zone: 'buttons', btnIdx: 0, epIdx: 0, epFirstRow: 0, quality: VodHistory.getQuality()
+            zone: 'buttons', btnIdx: 0, epIdx: 0, epFirstRow: 0, castIdx: 0, quality: VodHistory.getQuality()
         };
         details = d;
         render();
@@ -957,7 +978,9 @@ const VodUI = (() => {
         detailsEl.classList.toggle('hidden', !d);
         if (!d) return;
         detailsEl.innerHTML = '';
+        detailsEl.classList.add('catalog-card');
         const item = d.full;
+        const cast = castOf(d);
 
         const poster = document.createElement('div');
         poster.className = 'vod-details-poster';
@@ -1002,7 +1025,7 @@ const VodUI = (() => {
             item.year,
             isSeries(d) ? (d.episodes.length ? I18n.t('vod.seriesEpisodes', { n: d.episodes.length }) : I18n.t('vod.seriesLower')) : formatDuration(item.duration),
             // больше двух жанров строка не держит — она и так длинная
-            (tm.genres || []).slice(0, 2).join(', '),
+            (tm.genres || [])[0], (tm.genres || [])[1],
             item.uhd ? '4K' : (item.fhd ? 'Full HD' : ''),
             item.hdr ? 'HDR' : '',
             item.agelimit ? item.agelimit + '+' : ''
@@ -1014,8 +1037,17 @@ const VodUI = (() => {
         });
         info.appendChild(meta);
 
+        const people = d.people ? CatalogUI.peopleText(d.people, item.title) : '';
+        if (people) {
+            const line = document.createElement('div');
+            line.className = 'catalog-people';
+            line.textContent = people;
+            info.appendChild(line);
+        }
+
         const desc = document.createElement('div');
-        desc.className = 'vod-details-desc' + (isSeries(d) ? ' short' : '') + (d.zone === 'desc' ? ' focused' : '');
+        // с актёрами описанию достаётся меньше места — как в карточке каталога
+        desc.className = 'vod-details-desc' + (cast.length ? ' catalog-desc' : '') + (isSeries(d) ? ' short' : '') + (d.zone === 'desc' ? ' focused' : '');
         desc.textContent = item.description || '';
         info.appendChild(desc);
 
@@ -1036,9 +1068,23 @@ const VodUI = (() => {
         else if (d.favError) message(btnRow, I18n.t('vod.favFailed', { error: d.favError }));
         else if (d.wlMsg) message(btnRow, d.wlMsg);
         else if (d.missing) message(btnRow, I18n.t('vod.watchMissingInfo'));
+        else if (!d.episodes.length && !d.item.url && !(d.streams || []).some(s => s.url || s.variants)) message(btnRow, I18n.t('vod.noVideo'));
         info.appendChild(btnRow);
 
         if (d.episodes.length) renderEpisodes(d, info);
+
+        if (cast.length) {
+            const head = document.createElement('div');
+            head.className = 'catalog-cast-title';
+            head.textContent = I18n.t('catalog.cast');
+            info.appendChild(head);
+            const box = document.createElement('div');
+            box.className = 'catalog-cast';
+            if (!d.castStrip) d.castStrip = CatalogUI.castStrip(cast);
+            box.appendChild(d.castStrip);
+            info.appendChild(box);
+            CatalogUI.paintCast(d.castStrip, d.castIdx, d.zone === 'cast');
+        }
 
         // длинное описание (у hdrezka бывает на пол-экрана) читается прокруткой: ▲ с верхней строки
         // кнопок — в описание, ▲▼ — по строкам, ▼ в самом низу — обратно к кнопкам
@@ -1051,7 +1097,8 @@ const VodUI = (() => {
         // кнопок может не хватить места и с ужатым описанием — колонка сдвигается к выбранной
         info.scrollTop = 0;
         const sel = d.zone === 'buttons' ? info.querySelector('.vod-details-btn.focused')
-            : d.zone === 'episodes' ? info.querySelector('.vod-episode.focused') : null;
+            : d.zone === 'episodes' ? info.querySelector('.vod-episode.focused')
+                : d.zone === 'cast' ? info.querySelector('.catalog-cast') : null;
         if (sel) {
             const over = sel.getBoundingClientRect().bottom - info.getBoundingClientRect().bottom + 12;
             if (over > 0) info.scrollTop = over;
@@ -1061,7 +1108,7 @@ const VodUI = (() => {
         hint.className = 'vod-details-hint';
         hint.textContent = (d.episodes.length
             ? I18n.t('vod.hintSeries')
-            : I18n.t('vod.hintMovie')) + (d.descMore ? ' · ' + I18n.t('vod.hintDesc') : '');
+            : I18n.t('vod.hintMovie')) + (cast.length && !d.episodes.length ? ' · ' + I18n.t('vod.hintCast') : '') + (d.descMore ? ' · ' + I18n.t('vod.hintDesc') : '');
         detailsEl.appendChild(hint);
     }
 
@@ -1118,6 +1165,7 @@ const VodUI = (() => {
     function activateDetails() {
         const d = details;
         if (!d) return;
+        if (d.zone === 'cast') return;
         if (d.zone === 'episodes') {
             const ep = d.episodes[d.epIdx];
             if (ep) playEpisode(d, d.epIdx, VodHistory.getResume(idOf(ep.fid)));
@@ -1416,16 +1464,27 @@ const VodUI = (() => {
                 const i = buttonInLine(focusedEl('.vod-details-btn', d.btnIdx), 1);
                 if (i >= 0) d.btnIdx = i;
                 else if (d.episodes.length) d.zone = 'episodes';
+                else if (castOf(d).length) d.zone = 'cast';
             }
         } else if (d.zone === 'desc') {
             if (key === 'up') scrollDesc(d, -1);
             else if (key === 'down') { if (!scrollDesc(d, 1)) d.zone = 'buttons'; }
             else if (key === 'left' || key === 'right') d.zone = 'buttons';
+        } else if (d.zone === 'cast') {
+            if (key === 'left' || key === 'right') {
+                d.castIdx = Math.max(0, Math.min(castOf(d).length - 1, d.castIdx + (key === 'left' ? -1 : 1)));
+                return CatalogUI.paintCast(d.castStrip, d.castIdx, true);
+            }
+            if (key === 'up') d.zone = d.episodes.length ? 'episodes' : 'buttons';
         } else {
             const n = d.episodes.length;
             if (key === 'left') d.epIdx = Math.max(0, d.epIdx - 1);
             else if (key === 'right') d.epIdx = Math.min(n - 1, d.epIdx + 1);
-            else if (key === 'down') d.epIdx = Math.min(n - 1, d.epIdx + EP_COLS);
+            else if (key === 'down') {
+                const lastRow = Math.floor(d.epIdx / EP_COLS) === Math.floor((n - 1) / EP_COLS);
+                if (lastRow && castOf(d).length) d.zone = 'cast';
+                else d.epIdx = Math.min(n - 1, d.epIdx + EP_COLS);
+            }
             else if (key === 'up') {
                 if (d.epIdx < EP_COLS) {
                     // в нижнюю строку кнопок — на ту, что над серией

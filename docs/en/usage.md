@@ -75,7 +75,8 @@ A full-screen page with all sections: one tile per playlist from the add-on ("TV
 - **OK on a film** opens its card: description, rating, director, cast (▼). Meanwhile the player looks for the film in all
   your sources. **"▶ Watch"** starts right away: in the voice-over you chose last time, otherwise the first one found.
   **"Voice-over and source"** is the full list: where it is available, which voice-overs, what quality.
-- Not found anywhere — **"+ Watch later"**: once a source gets it, it shows up in that list.
+- Not found anywhere — **"+ Watch later"**: once a source gets it, it shows up in that list. If a source has the page but
+  no video yet (an announcement), the card says so.
 - For a series "Watch" opens the card of the source with its episodes. **RETURN** brings you back to the catalogue.
 - The menu can also open at start instead of the last channel, and its look can be changed — see "Settings" below.
 - **Your own icons and backgrounds**: Home Assistant → AssisTV → "Main menu pictures" → choose a file. Then on the TV:
@@ -116,7 +117,8 @@ separate playlist. Search and rows work inside the open source; favourites are s
 - Main screen — the **"Watch later"** and **"Favourites"** rows (first), "Continue watching", category rows,
   search, genre and year filter.
 - Movie card: description, quality, audio versions (a button for each if there are several), seasons and
-  episodes for a series.
+  episodes for a series, the director and the cast with photos (**▼** below the buttons and episodes; needs a TMDB key
+  in the add-on).
 - **Rating** on the card: `★ 8.5 KP` (Kinopoisk) and next to it `★ 8.2 TMDB`. This needs keys in the add-on
   options ([addon-iptv.md](addon-iptv.md#ratings-and-reviews)); without them everything works, just with no
   ratings.

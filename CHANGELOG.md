@@ -3,6 +3,10 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Player 1.4.14
+
+- The player declares the Samsung "resume" operation, so a TV set to open the last used app at power-on can reopen it.
+
 ## Player 1.4.13
 
 - TV guide of a channel: ▲▼ now move the highlight while the list stays still; the list scrolls only when the highlight

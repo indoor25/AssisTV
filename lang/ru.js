@@ -668,6 +668,8 @@
         'assist.parentalOff': 'Родительский контроль выключен',
         'assist.unknownAction': 'Неизвестное действие',
         'assist.noQuery': 'Не сказали, какой канал',
+        'assist.whichChannel': 'Нашла несколько каналов: {list}. Какой включить?',
+        'assist.thisChannel': 'Вы про канал {list}?',
         'assist.channelOn': 'Включаю {channel} на телевизоре «{tv}»',
         'assist.channelLocked': 'Канал «{channel}» защищён родительским контролем',
         'bar.fromStart': 'С начала',

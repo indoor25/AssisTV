@@ -668,6 +668,8 @@
         'assist.parentalOff': 'Parental control is off',
         'assist.unknownAction': 'Unknown action',
         'assist.noQuery': 'You did not say which channel',
+        'assist.whichChannel': 'Several channels match: {list}. Which one?',
+        'assist.thisChannel': 'Did you mean {list}?',
         'assist.channelOn': 'Switching to {channel} on the TV “{tv}”',
         'assist.channelLocked': 'The channel “{channel}” is protected by parental control',
         'bar.fromStart': 'From the start',

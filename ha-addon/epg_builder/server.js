@@ -1665,6 +1665,30 @@ function tvChannel(tvId, name) {
     return { data, channel };
 }
 
+const CHANNEL_OPTIONS = 4;            // больше вариантов на слух не удержать
+const CHANNEL_ASK_MS = 5 * 60 * 1000;
+const channelAsked = {};              // tv_id -> { at, options } — о каких каналах только что спросили
+
+/**
+ * Канал для голоса: query — имя от ассистента, heard — как оно было услышано (ассистент имена «исправляет», и не
+ * всегда верно: «вижу премьера» → «TV1000 Премьера»). Ищем в списке, который прислал сам телевизор.
+ * → {name} | {options: [...]} — спросить | {known: true} — такого нет | {} — списка нет, пусть решает телевизор.
+ */
+function pickChannel(tvId, query, heard) {
+    const list = tvChannels[tvId] && tvChannels[tvId].channels;
+    if (!list || !list.length) return {};
+    const all = list.map(x => ({ name: x[0], group: x[1] }));
+    // взрослые группы вслух не предлагаем; точное имя (карточка) уходит телевизору как есть — PIN проверит он
+    if (!heard && all.some(c => c.name === query)) return { name: query };
+    const hidden = parental.groups(allGroups());
+    const asked = channelAsked[tvId];
+    const offered = asked && Date.now() - asked.at < CHANNEL_ASK_MS ? asked.options : [];
+    const r = ChannelMatch.chooseHeard(query, heard, all.filter(c => !hidden.includes(c.group)), offered);
+    if (r.options) channelAsked[tvId] = { at: Date.now(), options: r.options };
+    else delete channelAsked[tvId];
+    return r.channel ? { name: r.channel.name } : r.options ? { options: r.options } : { known: true };
+}
+
 /** Канал под родительским контролем и верного PIN в запросе нет → ответ-отказ; иначе null. */
 function lockedReply(channel, msg) {
     if (!parental.enabled() || !parental.groups(allGroups()).includes(channel.group)) return null;
@@ -1986,7 +2010,9 @@ async function requestCommand(msg) {
  *           archive {query: канал, start?, tv} — включить запись с момента start (без start — текущая передача с начала)
  *   action: tonight {day?, from?, to?} — что будет вечером на каналах, которые в доме смотрят (requestTonight);
  *           move {to?, from?, keep?} — продолжить то, что идёт, на другом телевизоре с того же места (requestMove)
- *   action: channel {query, tv?, from_start?} — from_start: включить канал и текущую передачу с начала (из архива)
+ *   action: channel {query, heard?, tv?, from_start?} — heard: имя, как его услышало распознавание; подходят несколько
+ *           каналов — error = ambiguous_channel и options, ничего не включается;
+ *           from_start: включить канал и текущую передачу с начала (из архива)
  *   command: next_episode / prev_episode — соседняя серия текущего сериала; seek N — сдвиг на N секунд;
  *           seek_to N — абсолютная позиция (секунды от начала видео или unix-секунды архива);
  *           from_start — текущая передача с начала; live — из архива в эфир;
@@ -2126,12 +2152,29 @@ async function handleRequest(msg, resultTopic = 'iptv/request/result') {
         const found = await resolveTv(msg.tv);
         if (found.error) return reply(Object.assign(tvError(found, msg.tv), { title: item ? item.title : undefined }));
         const t = found.tv;
+        // какой канал — решаем до включения телевизора: подходят несколько — сначала спросить
+        let channelName = String(msg.query || '');
+        if (action === 'channel') {
+            const c = pickChannel(t.tv_id, channelName, msg.heard);
+            log(`request: channel «${channelName}»${msg.heard ? ` (услышано «${msg.heard}»)` : ''} на ${t.tv_id} — `
+                + (c.name ? c.name : c.options ? 'спросить: ' + c.options.join(' | ') : 'не найден'));
+            if (c.options) {
+                const options = c.options.slice(0, CHANNEL_OPTIONS);
+                return reply({
+                    ok: false, error: 'ambiguous_channel', query: channelName, tv_id: t.tv_id, tv_name: t.name, options,
+                    more: c.options.length - options.length || undefined,
+                    message: tr(options.length > 1 ? 'assist.whichChannel' : 'assist.thisChannel', { list: options.join(', ') })
+                });
+            }
+            if (c.name) channelName = c.name;
+            else if (c.known) return reply({ ok: false, error: 'not_found', query: channelName, tv_id: t.tv_id, tv_name: t.name, message: tr('mqtt.channelNotFound', { name: channelName }) });
+        }
         const ready = await ensurePlayer(t);
         if (!ready.ok) return reply({ ok: false, error: ready.error, tv_id: t.tv_id, tv_name: t.name, message: tr('assist.playerStartFailed', { tv: t.name }) });
 
         if (action === 'channel') {
             const wait = waitFor(`iptv/${t.tv_id}/set_channel/result`, () => true, 15000);
-            mqttPublish(`iptv/${t.tv_id}/set_channel`, unlockKey ? { name: String(msg.query), key: unlockKey } : String(msg.query));
+            mqttPublish(`iptv/${t.tv_id}/set_channel`, unlockKey ? { name: channelName, key: unlockKey } : channelName);
             const r = await wait;
             if (!r) return reply({ ok: false, error: 'timeout', tv_id: t.tv_id, tv_name: t.name, message: tr('assist.timeout') });
             // «включи … с начала»: канал включён — теперь текущую передачу из архива с её начала

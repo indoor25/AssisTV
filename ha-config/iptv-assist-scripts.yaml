@@ -52,8 +52,11 @@ iptv_zapros:
 iptv_tv_channel:
   alias: "IPTV: switch TV channel"
   description: >-
-    Switches a TV channel on the TV (IPTV player on a Samsung TV). Pass the channel name exactly as the user
-    said it — the player fixes speech recognition mistakes itself ("first channel", "discovery").
+    Switches a TV channel on the TV (IPTV player on a Samsung TV). channel — the name as you understand it;
+    heard — ALWAYS the same name exactly as it is written in the user's message, not corrected and not translated:
+    the add-on compares both with the real channel list. Never replace the name with another channel you know.
+    error = ambiguous_channel — several channels match and nothing was switched: ask the user which one, naming
+    options in one short question, then call again with the chosen option as channel. Never choose yourself.
     If the TV is off, the script turns it on and starts the player (up to a minute).
     Set from_start to true when the user wants the current programme from its beginning ("turn on channel X
     from the start") — it is played from the channel archive, if the channel has one.
@@ -68,6 +71,12 @@ iptv_tv_channel:
       description: TV channel name as the user said it.
       required: true
       example: BBC One
+      selector:
+        text: {}
+    heard:
+      name: As heard
+      description: The same channel name, word for word as in the user's message, even if it looks wrong.
+      example: be be see one
       selector:
         text: {}
     tv:
@@ -91,6 +100,7 @@ iptv_tv_channel:
         request:
           action: channel
           query: "{{ channel }}"
+          heard: "{{ heard | default('') }}"
           tv: "{{ tv | default('') }}"
           from_start: "{{ from_start | default(false) }}"
       response_variable: result

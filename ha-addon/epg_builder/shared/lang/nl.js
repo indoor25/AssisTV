@@ -668,6 +668,8 @@
         'assist.parentalOff': 'Ouderlijk toezicht staat uit',
         'assist.unknownAction': 'Onbekende actie',
         'assist.noQuery': 'Je hebt niet gezegd welke zender',
+        'assist.whichChannel': 'Meerdere zenders gevonden: {list}. Welke?',
+        'assist.thisChannel': 'Bedoel je {list}?',
         'assist.channelOn': 'Overschakelen naar {channel} op de tv “{tv}”',
         'assist.channelLocked': 'De zender “{channel}” is beveiligd met ouderlijk toezicht',
         'bar.fromStart': 'Vanaf het begin',

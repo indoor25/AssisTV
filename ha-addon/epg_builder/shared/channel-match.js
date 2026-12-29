@@ -292,7 +292,98 @@ const ChannelMatch = (() => {
         };
     }
 
-    return { find, analyze, score, MIN_SCORE };
+    // ── Выбор голосом: один канал или вопрос «какой из них?» ──
+    const ASK_SCORE = 0.65;      // ниже MIN_SCORE, но похоже: включать нельзя, спросить — можно
+    const ASK_RANGE = 0.13;      // варианты дальше этого от лучшего в вопрос не попадают
+    const TAIL = /\s+(HD|FHD|UHD|SD|4K|8K|HDR|HEVC|orig|50)$/i;
+    const COUNTRY = /\s(?!HD$|SD$|TV$|4K$)([A-Z]{2})$/;
+
+    /** «Viju TV1000 HD orig» → «Viju TV1000»: имя без качества и страны — одно на все версии канала. */
+    function baseName(name) {
+        let s = String(name).trim();
+        for (;;) {
+            const n = s.replace(TAIL, '').replace(COUNTRY, '').trim();
+            if (n === s || !n) return s;
+            s = n;
+        }
+    }
+
+    /**
+     * Какой канал имели в виду. queries — одно и то же название в разных записях (как услышано и как его понял
+     * ассистент): каналу засчитывается лучшая из оценок. Версии одного канала (HD, orig, страна) — один вариант.
+     * → { channel } — включать; { options: [имена] } — подходят несколько, спросить; {} — ничего похожего.
+     * offered — варианты, о которых только что спросили: названный из них включается без нового вопроса.
+     * Из версий канала берётся лучшая по баллу, из равных — без кода страны, потом первая в сортировке пользователя.
+     */
+    function choose(queries, channels, offered) {
+        const texts = [...new Set((Array.isArray(queries) ? queries : [queries]).map(x => String(x || '').trim()).filter(Boolean))];
+        if (!texts.length) return {};
+        // первая запись — то, что передали как имя канала: точное имя (карточка, ответ на вопрос) не обсуждается
+        const lower = texts[0].toLowerCase();
+        const exact = channels.find(c => c.name.toLowerCase().trim() === lower);
+        if (exact) return { channel: exact, score: 1 };
+        // имя без качества и страны: «DAZN 1» — это DAZN 1 HD DE, даже если рядом похожий DAZN F1. Но «Eurosport» —
+        // не Eurosport HD IN, когда есть свои Eurosport 1 и 2: тогда спросить (если его ещё не выбрали из вариантов)
+        const picked = (offered || []).some(o => o.toLowerCase() === lower);
+        const same = channels.filter(c => baseName(c.name).toLowerCase() === lower);
+        const own = same.find(c => !COUNTRY.test(c.name.trim())) ||
+            (picked || !channels.some(c => c.name.toLowerCase().startsWith(lower + ' ') && !same.includes(c) && !COUNTRY.test(c.name.trim())) ? same[0] : null);
+        if (own) return { channel: own, score: 1 };
+
+        const qs = texts.map(t => analyze(t, false)).filter(q => q.tokens.length);
+        const families = new Map();
+        channels.forEach((c, idx) => {
+            const info = analyzed(c);
+            const s = qs.reduce((m, q) => Math.max(m, score(q, info)), 0);
+            if (s < ASK_SCORE) return;
+            const base = baseName(c.name);
+            const key = analyze(base, true).tokens.filter(x => !x.optional).map(x => x.t).join(' ') || base.toLowerCase();
+            const item = { c, s, idx, coded: COUNTRY.test(c.name.trim()) };
+            const f = families.get(key);
+            if (!f) families.set(key, { key, s, items: [item] });
+            else { f.items.push(item); f.s = Math.max(f.s, s); }
+        });
+        if (!families.size) return {};
+        const list = [...families.values()];
+        list.forEach(f => {
+            f.items.sort((a, b) => (Math.abs(b.s - a.s) > TIE_EPS ? b.s - a.s : (a.coded - b.coded) || a.idx - b.idx));
+            f.native = f.items.some(i => !i.coded);
+            // сказано всё название целиком, а не одно слово из него
+            const words = f.key.split(' ').length, glued = f.key.replace(/ /g, '');
+            f.whole = qs.some(q => {
+                const n = q.tokens.filter(x => !x.optional).length, sim = similarity(q.compact, glued);
+                return sim >= 0.92 || (n === words && sim >= 0.8);
+            });
+        });
+        list.sort((a, b) => b.s - a.s || b.native - a.native || a.items[0].idx - b.items[0].idx);
+
+        const top = list[0];
+        const near = list.filter(f => f.s >= top.s - ASK_RANGE && (f === top || f.s >= ASK_SCORE));
+        const second = near[1];
+        const sure = top.s >= MIN_SCORE && (!second || (top.whole && top.s - second.s >= 0.04 &&
+            // «евроспорт»: целиком так зовётся только чужая версия (IN), а свои — «Eurosport 1» и «2»
+            !(!top.native && second.native && top.s - second.s < 0.1)));
+        if (sure) return { channel: top.items[0].c, score: Math.round(top.s * 100) / 100 };
+        return { options: near.map(f => baseName(f.items[0].c.name)).filter((n, i, a) => a.indexOf(n) === i) };
+    }
+
+    /**
+     * То же, но ассистенту не верим на слово: он любит сам выбрать из нескольких («матч футбол» → точное имя
+     * «Матч! Футбол 1»). name — что передал ассистент, heard — что услышано. Если по услышанному подходят несколько
+     * и выбранный — лишь один из них, либо услышано явно другое — вопрос. Ответ на вопрос (offered) принимается сразу.
+     */
+    function chooseHeard(name, heard, channels, offered) {
+        const r = choose([name, heard], channels, offered);
+        if (!r.channel || !String(heard || '').trim()) return r;
+        const base = baseName(r.channel.name), low = base.toLowerCase();
+        if ((offered || []).some(o => o.toLowerCase() === low)) return r;
+        const h = choose(heard, channels);
+        if (h.options && h.options.length > 1 && h.options.some(o => o.toLowerCase() === low)) return { options: h.options };
+        if (h.channel && h.score >= 0.8 && baseName(h.channel.name).toLowerCase() !== low) return { options: [baseName(h.channel.name), base] };
+        return r;
+    }
+
+    return { find, choose, chooseHeard, baseName, analyze, score, MIN_SCORE };
 })();
 
 if (typeof module !== 'undefined') module.exports = ChannelMatch;

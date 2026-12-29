@@ -3,6 +3,13 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.25.1
+
+- Voice: when several channels match the name, the add-on does not switch but returns the options (`ambiguous_channel`), so
+  the assistant can ask which one. HD/orig/country versions of one channel count as one option.
+- Voice: `iptv_tv_channel` has a new field `heard` — the name as speech recognition wrote it; the add-on compares both
+  spellings with the channel list. Update the script from `ha-config/iptv-assist-scripts.yaml`.
+
 ## Player 1.6.1
 
 - Film card of a source looks like the TMDB one: original title, director and cast under the description. Everything it had

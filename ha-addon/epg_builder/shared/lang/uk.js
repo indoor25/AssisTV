@@ -668,6 +668,8 @@
         'assist.parentalOff': 'Батьківський контроль вимкнено',
         'assist.unknownAction': 'Невідома дія',
         'assist.noQuery': 'Не сказали, який канал',
+        'assist.whichChannel': 'Знайшла кілька каналів: {list}. Який увімкнути?',
+        'assist.thisChannel': 'Ви про канал {list}?',
         'assist.channelOn': 'Вмикаю {channel} на телевізорі «{tv}»',
         'assist.channelLocked': 'Канал «{channel}» захищено батьківським контролем',
         'bar.fromStart': 'З початку',

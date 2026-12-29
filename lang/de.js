@@ -668,6 +668,8 @@
         'assist.parentalOff': 'Die Kindersicherung ist aus',
         'assist.unknownAction': 'Unbekannte Aktion',
         'assist.noQuery': 'Sie haben nicht gesagt, welcher Sender',
+        'assist.whichChannel': 'Mehrere Sender passen: {list}. Welcher?',
+        'assist.thisChannel': 'Meinen Sie {list}?',
         'assist.channelOn': 'Schalte auf {channel} auf dem Fernseher „{tv}“',
         'assist.channelLocked': 'Der Sender „{channel}“ ist durch die Kindersicherung geschützt',
         'bar.fromStart': 'Von Anfang',

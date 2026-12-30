@@ -110,7 +110,9 @@ iptv_tv_channel:
 iptv_play_movie:
   alias: "IPTV: play a movie or series"
   description: >-
-    Finds a movie or series and plays it on the TV; all configured movie sources are searched one after
+    Finds a movie or series and plays it on the TV. Do not call it when the request mentions favourites or
+    "watch later", even if it starts with "put" or "play" — then only add the movie with the matching script; do
+    both only when the user clearly asks for both ("play it and add it to favourites"). All configured movie sources are searched one after
     another. A series continues from the last watched episode and position. query — the title, may include a
     year or season ("game of thrones season 3"). If the user describes the plot or names actors instead of a
     title, work out the title from your own knowledge first and pass the title. If the user names a quality
@@ -317,7 +319,9 @@ iptv_favorite_movie:
   alias: "IPTV: add a movie to favourites"
   description: >-
     Adds a movie or series to the favourites of the IPTV player. Use it for "add this to favourites", "add the
-    film … to favourites". Not for "watch later" — that is a separate list with its own script. Leave query empty to add the movie that is playing on the TV right now (tv — which TV,
+    film … to favourites". Not for "watch later" — that is a separate list with its own script. Adding
+    never means playing. If the user corrects themselves ("to favourites… no, to watch later"), the last one
+    counts: add only there. Leave query empty to add the movie that is playing on the TV right now (tv — which TV,
     only if the user said it). With query the title is searched in all movie sources and added. If several
     titles fit, the result is error = ambiguous with options (choice — number, title, year); the list is also
     shown on the TV screen — ask the user which one in one short sentence, naming at most three options, then
@@ -360,8 +364,9 @@ iptv_watchlist_add:
   alias: "IPTV: add to Watch later"
   description: >-
     Adds a movie or series to the "Watch later" list of the IPTV player — for "add … to watch later", "remind me
-    to watch …", "save the film … for later". text — the title as the user said it (a year may be included). The
-    word "favourites" is not needed; leave text empty for the movie that is playing on the TV right now. The
+    to watch …", "save the film … for later". text — the title as the user said it (a year may be included);
+    adding never means playing; if the user corrects themselves ("to favourites… no, to watch later"), the last
+    one counts: add only there. Leave text empty for the movie that is playing on the TV right now. The
     movie does not have to be available yet: the add-on finds it on Kinopoisk and looks for it in all movie
     sources every day. Result: message — retell it in one short sentence.
   icon: mdi:clock-plus-outline

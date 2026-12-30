@@ -3,6 +3,10 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.25.3
+
+- Voice: "add this to …" — the word "this" is no longer searched as a title, it means the movie that is playing.
+
 ## Add-on 2.25.2
 
 - Voice: "play … from minute 25" — `vod_play` takes `minute`; "go to minute 25" — command `seek_to` in the control script.

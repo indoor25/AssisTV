@@ -2277,7 +2277,7 @@ function watchPublic(item) {
 async function requestWatchlistAdd(msg) {
     let text = String(msg.text || msg.query || '').trim();
     let known;
-    if (!text && msg.by === 'voice') {
+    if (msg.by === 'voice' && (!text || isThisMovie(text))) {
         const now = await playingMovie(msg.tv);
         if (now.error) return now;
         text = favName(now.movie);
@@ -2339,6 +2339,10 @@ const FAV_SURE = 0.85;                 // ниже — название совп
 const FAV_OPTIONS = 5;                 // вариантов на экране; вслух называются первые VOICE_RESULTS
 let favOffer = null;                   // {at, options: [{n, id, title, year, kind}], tvs: [tv_id]}
 
+// «добавь это», «добавь этот фильм»: ассистент порой шлёт указательное слово как название — это то, что идёт сейчас
+const THIS_MOVIE = /^(это|этот|эту|его|её|ее|це|цей|цю|його|її|this|it|this one|dies|das|diesen|diese|dit|deze)(\s+(фильм|сериал|кино|фільм|серіал|movie|film|series|show|serie))?$/i;
+const isThisMovie = s => THIS_MOVIE.test(String(s || '').replace(/[«»"“”„.!]/g, '').trim());
+
 const favName = x => x.title + (x.year ? ' (' + x.year + ')' : '');
 
 /** Телевизоры, которым показать список: названный (или единственный с плеером), иначе все с запущенным плеером. */
@@ -2384,7 +2388,7 @@ async function playingMovie(tvQuery) {
  */
 async function requestFavoriteAdd(msg) {
     const offer = favOffer && Date.now() - favOffer.at < FAV_OFFER_MS ? favOffer : null;
-    const query = String(msg.query || '').trim();
+    const query = isThisMovie(msg.query) ? '' : String(msg.query || '').trim();
     const choice = parseInt(msg.choice, 10);
     const hasId = msg.id != null && msg.id !== '';
 

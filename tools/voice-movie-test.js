@@ -7,7 +7,7 @@ const fn = name => {
     assert(m, 'нет функции ' + name);
     return m[0];
 };
-const consts = src.match(/const (PLAYER|VOLUME)_COMMANDS = \[[\s\S]*?\];/g).join('\n') + '\n' + src.match(/const favName = .*/)[0];
+const consts = src.match(/const (PLAYER|VOLUME)_COMMANDS = \[[\s\S]*?\];/g).join('\n') + '\n' + src.match(/const (THIS_MOVIE|isThisMovie|favName) = .*/g).join('\n');
 let sent = [], commands = [], added = [];
 const tv = { tv_id: 'a', name: 'Зал', ip: 'a' };
 const item = { id: 'portal:1', fid: 1, title: 'Матрица', year: 1999, kind: 'movie', src: 'portal' };
@@ -50,6 +50,14 @@ const seek = async value => { commands = []; await ctx.requestCommand({ command:
     ok(r.ok && added[0] === 'Тьма (2017)', 'идущий сериал — сам сериал');
     r = await ctx.requestWatchlistAdd({ text: 'Дюна 2021', by: 'voice' });
     ok(added[1] === 'Дюна 2021', 'по названию');
+    for (const text of ['это', 'Этот фильм', '«это»', 'this movie']) {
+        added = [];
+        await ctx.requestWatchlistAdd({ text, by: 'voice' });
+        ok(added[0] === 'Тьма (2017)', 'не название: ' + text);
+    }
+    added = [];
+    await ctx.requestWatchlistAdd({ text: 'Это мы', by: 'voice' });
+    ok(added[0] === 'Это мы', 'название, которое начинается с «это»');
     added = [];
     await ctx.requestWatchlistAdd({ text: '' });
     ok(added[0] === '', 'пустое с телефона не подменяется идущим фильмом');

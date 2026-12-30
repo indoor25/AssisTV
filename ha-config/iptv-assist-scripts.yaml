@@ -369,7 +369,7 @@ iptv_watchlist_add:
   fields:
     text:
       name: Title
-      description: Movie or series title, optionally with the year. Leave empty for the movie that is playing now.
+      description: Movie or series title, optionally with the year. Leave empty for the movie that is playing now ("this" is not a title).
       example: Dune 2021
       selector:
         text: {}

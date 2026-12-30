@@ -652,6 +652,7 @@
         'assist.favoriteBadChoice': 'Die optie bestaat niet',
         'assist.favoriteRemoved': '“{title}” verwijderd uit favorieten',
         'assist.vodOn': '“{title}” speelt op de tv “{tv}”',
+        'assist.vodFromMinute': ', vanaf minuut {n}',
         'assist.vodOnQuality': '“{title}” speelt in {q} op de tv “{tv}”',
         'assist.vodOnNearest': 'Er is geen {wanted}, “{title}” speelt in {q} op de tv “{tv}”',
         'assist.vodOnOnly': 'Alleen gevonden in {q}. “{title}” speelt op de tv “{tv}”',

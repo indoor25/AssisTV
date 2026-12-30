@@ -119,6 +119,7 @@ iptv_play_movie:
     message already tells it; when quality_match is false always tell the user which quality was found and
     played. If there is no exact match, returns error = not_found and similar titles in alternatives —
     name at most three of them in one short sentence and ask which one, the answer is read out loud.
+    "Play … from minute 25", "from 1 hour 20 minutes" — pass minute (25, 80).
     ambiguous_tv / no_tv_on — ask which TV. After a selection was shown on the TV ("IPTV: suggest movies on
     the TV") and the user picked one by its number, pass choice = that number and leave query empty.
   icon: mdi:movie-open-play
@@ -148,6 +149,16 @@ iptv_play_movie:
       default: false
       selector:
         boolean: {}
+    minute:
+      name: From minute
+      description: >-
+        Only if the user said where to start: minutes from the beginning ("from minute 25" — 25,
+        "from 1 hour 20 minutes" — 80).
+      selector:
+        number:
+          min: 0
+          max: 600
+          step: any
     quality:
       name: Quality
       description: >-
@@ -163,6 +174,7 @@ iptv_play_movie:
           action: vod_play
           query: "{{ query | default('') }}"
           choice: "{{ choice | default('') }}"
+          minute: "{{ minute | default('') }}"
           quality: "{{ quality | default('') }}"
           tv: "{{ tv | default('') }}"
           from_start: "{{ from_start | default(false) }}"
@@ -305,7 +317,7 @@ iptv_favorite_movie:
   alias: "IPTV: add a movie to favourites"
   description: >-
     Adds a movie or series to the favourites of the IPTV player. Use it for "add this to favourites", "add the
-    film … to favourites". Leave query empty to add the movie that is playing on the TV right now (tv — which TV,
+    film … to favourites". Not for "watch later" — that is a separate list with its own script. Leave query empty to add the movie that is playing on the TV right now (tv — which TV,
     only if the user said it). With query the title is searched in all movie sources and added. If several
     titles fit, the result is error = ambiguous with options (choice — number, title, year); the list is also
     shown on the TV screen — ask the user which one in one short sentence, naming at most three options, then
@@ -349,6 +361,7 @@ iptv_watchlist_add:
   description: >-
     Adds a movie or series to the "Watch later" list of the IPTV player — for "add … to watch later", "remind me
     to watch …", "save the film … for later". text — the title as the user said it (a year may be included). The
+    word "favourites" is not needed; leave text empty for the movie that is playing on the TV right now. The
     movie does not have to be available yet: the add-on finds it on Kinopoisk and looks for it in all movie
     sources every day. Result: message — retell it in one short sentence.
   icon: mdi:clock-plus-outline
@@ -356,9 +369,13 @@ iptv_watchlist_add:
   fields:
     text:
       name: Title
-      description: Movie or series title, optionally with the year.
+      description: Movie or series title, optionally with the year. Leave empty for the movie that is playing now.
       example: Dune 2021
-      required: true
+      selector:
+        text: {}
+    tv:
+      name: TV
+      description: TV name or room, only for the movie that is playing now. Leave empty if the user did not say.
       selector:
         text: {}
   sequence:
@@ -366,7 +383,8 @@ iptv_watchlist_add:
       data:
         request:
           action: watchlist_add
-          text: "{{ text }}"
+          text: "{{ text | default('') }}"
+          tv: "{{ tv | default('') }}"
           by: voice
       response_variable: result
     - stop: ""
@@ -384,6 +402,7 @@ iptv_player_control:
     from_start — play what is on now from its beginning ("from the start", "start over": the current programme
     from the channel archive, or the movie from zero); live — leave the archive and go back to live TV;
     seek — rewind or fast-forward a movie or an archive recording by value seconds (negative — back);
+    seek_to — jump to an exact place, value — seconds from the beginning ("go to minute 25" — 1500);
     sleep — sleep timer: turn the TV off in value minutes ("turn the TV off in half an hour" — 30), value 0
     cancels the timer. ambiguous_tv / no_tv_on — ask which TV.
   icon: mdi:remote-tv
@@ -411,16 +430,17 @@ iptv_player_control:
             - from_start
             - live
             - seek
+            - seek_to
             - sleep
     value:
       name: Value
       description: >-
         For volume — volume 0–100, for volume_up/volume_down — the step, for sleep — minutes (0 cancels),
-        for seek — seconds (negative — back).
+        for seek — seconds (negative — back), for seek_to — seconds from the beginning.
       selector:
         number:
           min: -7200
-          max: 7200
+          max: 36000
     tv:
       name: TV
       description: TV name or room. Leave empty if the user did not say.

@@ -179,7 +179,7 @@ command to:
 |----------|--------------|--------|
 | `channel` | turn a channel on by name (recognition mistakes are corrected) | `query`, `tv` |
 | `vod_search` | find a movie in all sources; no TV needed | `query`, `limit` |
-| `vod_play` | find and play a movie/series (a series — from the last episode and position) | `query` or `id`, `episode_fid`, `from_start`, `quality` ("4K", "1080p", "best"), `choice` (a number from the selection on the screen), `tv` |
+| `vod_play` | find and play a movie/series (a series — from the last episode and position) | `query` or `id`, `episode_fid`, `from_start`, `minute` (where to start), `quality` ("4K", "1080p", "best"), `choice` (a number from the selection on the screen), `tv` |
 | `vod_info` | Kinopoisk and TMDB rating, genres, description, `available` — whether the sources have it | `query` |
 | `favorites` | the favourites list (full records) | — |
 | `favorite` | add/remove by `id` (`add: true/false`; without it — toggle) | `id`, `title`, `year`… |
@@ -193,7 +193,7 @@ command to:
 | `tonight` | what is on tonight on the channels the household watches (the add-on keeps its own per-channel watch time) | `day`, `from`, `to` (hour or `HH:MM`) |
 | `move` | continue what is playing on another TV from the same spot; the first TV is turned off | `to`, `from`, `keep` |
 | `archive_guide` / `archive` | the list of a channel's archived shows / play a recording | `query`, `start`, `tv` |
-| `command` | `play`, `pause`, `play_pause`, `stop`, `next`, `prev`, `volume_up`/`volume_down` (step in `value`), `volume` (`value` 0–100), `mute`, `unmute`, `mute_toggle`, `open` (turn the TV on and open the player), `power_off` (turn the TV off), `from_start` (the show or movie from its start), `live` (back to live TV), `seek` (`value` seconds, negative — back), `sleep` (`value` minutes, 0 — cancel) | `command`, `value`, `tv` |
+| `command` | `play`, `pause`, `play_pause`, `stop`, `next`, `prev`, `volume_up`/`volume_down` (step in `value`), `volume` (`value` 0–100), `mute`, `unmute`, `mute_toggle`, `open` (turn the TV on and open the player), `power_off` (turn the TV off), `from_start` (the show or movie from its start), `live` (back to live TV), `seek` (`value` seconds, negative — back), `seek_to` (`value` — seconds from the start), `sleep` (`value` minutes, 0 — cancel) | `command`, `value`, `tv` |
 
 - `tv` — a `tv_id`, the TV's name or an area (room) in HA; word endings are tolerated. Without `tv`: the
   only TV, or the one where the player is running if there is exactly one; otherwise the answer is

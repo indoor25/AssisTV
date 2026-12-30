@@ -305,11 +305,14 @@ memorise: the AI gets the meaning.
 | "Find the movie The Matrix" | names what was found (three at most) and asks which one to play |
 | "Play Game of Thrones, season 3" | finds and plays it from the episode and position where you stopped |
 | "Play The Matrix from the beginning" | the movie from the very start |
+| "Play The Matrix from minute 25" | the movie right from that place |
+| "Go to minute 40", "Back 5 minutes" | seeks the movie that is playing |
 | "Play Interstellar in 4K", "…in the best quality" | plays it in that quality; if there is none — in the nearest one, and says which |
 | "Play the film where a ferry blows up and an agent goes back in time" | the AI works out the title ("Déjà Vu") and plays it |
 | "What's the rating of Dune?", "What is Inception about?", "Is it worth watching?" | Kinopoisk and TMDB scores, genre, a short summary; says whether you have the movie |
 | "Add this to favourites" | the movie or series that is playing |
 | "Add Interstellar to favourites" | finds and adds it; if several fit, asks which |
+| "Add Dune to watch later", "Add this to watch later" | to the "Watch later" list: by title or what is playing |
 | "What's in my favourites?" | names a few and says how many there are |
 | "Find me movies based on my favourites" | a selection page on the TV screen (see above) |
 | "Play the second one" | movie no. 2 from the selection on the screen |

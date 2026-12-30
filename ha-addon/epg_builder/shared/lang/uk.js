@@ -652,6 +652,7 @@
         'assist.favoriteBadChoice': 'Такого варіанта немає',
         'assist.favoriteRemoved': 'Прибрав «{title}» з обраного',
         'assist.vodOn': 'Вмикаю «{title}» на телевізорі «{tv}»',
+        'assist.vodFromMinute': ', з {n}-ї хвилини',
         'assist.vodOnQuality': 'Вмикаю «{title}» у якості {q} на телевізорі «{tv}»',
         'assist.vodOnNearest': 'У якості {wanted} немає, вмикаю «{title}» у {q} на телевізорі «{tv}»',
         'assist.vodOnOnly': 'Знайшов лише у якості {q}. Вмикаю «{title}» на телевізорі «{tv}»',

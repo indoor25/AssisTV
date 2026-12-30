@@ -652,6 +652,7 @@
         'assist.favoriteBadChoice': 'Diese Option gibt es nicht',
         'assist.favoriteRemoved': '„{title}“ aus den Favoriten entfernt',
         'assist.vodOn': '„{title}“ wird auf dem Fernseher „{tv}“ abgespielt',
+        'assist.vodFromMinute': ', ab Minute {n}',
         'assist.vodOnQuality': '„{title}“ wird in {q} auf dem Fernseher „{tv}“ abgespielt',
         'assist.vodOnNearest': '{wanted} gibt es nicht, „{title}“ wird in {q} auf dem Fernseher „{tv}“ abgespielt',
         'assist.vodOnOnly': 'Nur in {q} gefunden. „{title}“ wird auf dem Fernseher „{tv}“ abgespielt',

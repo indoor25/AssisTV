@@ -652,6 +652,7 @@
         'assist.favoriteBadChoice': 'Такого варианта нет',
         'assist.favoriteRemoved': 'Убрал «{title}» из избранного',
         'assist.vodOn': 'Включаю «{title}» на телевизоре «{tv}»',
+        'assist.vodFromMinute': ', с {n}-й минуты',
         'assist.vodOnQuality': 'Включаю «{title}» в качестве {q} на телевизоре «{tv}»',
         'assist.vodOnNearest': 'В качестве {wanted} нет, включаю «{title}» в {q} на телевизоре «{tv}»',
         'assist.vodOnOnly': 'Нашёл только в качестве {q}. Включаю «{title}» на телевизоре «{tv}»',

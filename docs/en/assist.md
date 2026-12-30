@@ -60,10 +60,11 @@ language — the add-on option `language`, by default the Home Assistant languag
 | Script | What it does |
 |--------|--------------|
 | IPTV: switch TV channel | turn a channel on by name, on the right TV; "from the start" — the show from the archive |
-| IPTV: play a movie or series | find a movie in all sources and play it; quality ("in 4K"); a number from the selection on the screen |
+| IPTV: play a movie or series | find a movie in all sources and play it; quality ("in 4K"); from a given minute; a number from the selection on the screen |
 | IPTV: find a movie | only find, play nothing |
 | IPTV: movie rating and description | Kinopoisk and TMDB rating, genres, description; whether you have the movie |
 | IPTV: add a movie to favourites | add to favourites: what is playing, or by title |
+| IPTV: add to Watch later | add to "Watch later": what is playing, or by title |
 | IPTV: list favourite movies | what is in the favourites (and what was already watched) |
 | IPTV: suggest movies on the TV | show a selection on the TV as a page of posters; "more options" |
 | IPTV: player control | pause, resume, stop, next/previous channel, volume, mute, open the player, turn the TV off, show from the start, live TV, seek, sleep timer |

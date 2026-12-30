@@ -3,6 +3,12 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.25.2
+
+- Voice: "play … from minute 25" — `vod_play` takes `minute`; "go to minute 25" — command `seek_to` in the control script.
+- Voice: "add this to watch later" without a title adds the movie that is playing. Update the scripts from
+  `ha-config/iptv-assist-scripts.yaml` and expose "IPTV: add to Watch later" to Assist.
+
 ## Add-on 2.25.1
 
 - Voice: when several channels match the name, the add-on does not switch but returns the options (`ambiguous_channel`), so

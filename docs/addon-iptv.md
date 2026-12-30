@@ -182,7 +182,7 @@ kinopoisk_key: 01234567-89ab-cdef-0123-456789abcdef
 |----------|-----------|------|
 | `channel` | включить канал по названию (ошибки распознавания исправляются) | `query`, `tv` |
 | `vod_search` | найти фильм во всех источниках, телевизор не нужен | `query`, `limit` |
-| `vod_play` | найти и включить фильм/сериал (сериал — с последней серии и места) | `query` или `id`, `episode_fid`, `from_start`, `quality` («4K», «1080p», «best»), `choice` (номер из подборки на экране), `tv` |
+| `vod_play` | найти и включить фильм/сериал (сериал — с последней серии и места) | `query` или `id`, `episode_fid`, `from_start`, `minute` (с какой минуты), `quality` («4K», «1080p», «best»), `choice` (номер из подборки на экране), `tv` |
 | `vod_info` | рейтинг Кинопоиска и TMDB, жанры, описание, `available` — есть ли у источников | `query` |
 | `favorites` | список избранного (полные записи) | — |
 | `favorite` | добавить/убрать по `id` (`add: true/false`, без него — переключить) | `id`, `title`, `year`… |
@@ -196,7 +196,7 @@ kinopoisk_key: 01234567-89ab-cdef-0123-456789abcdef
 | `tonight` | что будет вечером на каналах, которые в доме смотрят (аддон сам считает время просмотра каналов) | `day`, `from`, `to` (час или `ЧЧ:ММ`) |
 | `move` | продолжить то, что идёт, на другом телевизоре с того же места; первый телевизор выключается | `to`, `from`, `keep` |
 | `archive_guide` / `archive` | список передач канала из архива / включить запись | `query`, `start`, `tv` |
-| `command` | `play`, `pause`, `play_pause`, `stop`, `next`, `prev`, `volume_up`/`volume_down` (шаг в `value`), `volume` (`value` 0–100), `mute`, `unmute`, `mute_toggle`, `open` (включить TV и плеер), `power_off` (выключить TV), `from_start` (передача или фильм с начала), `live` (в прямой эфир), `seek` (`value` секунд, минус — назад), `sleep` (`value` минут, 0 — отмена) | `command`, `value`, `tv` |
+| `command` | `play`, `pause`, `play_pause`, `stop`, `next`, `prev`, `volume_up`/`volume_down` (шаг в `value`), `volume` (`value` 0–100), `mute`, `unmute`, `mute_toggle`, `open` (включить TV и плеер), `power_off` (выключить TV), `from_start` (передача или фильм с начала), `live` (в прямой эфир), `seek` (`value` секунд, минус — назад), `seek_to` (`value` — секунды от начала), `sleep` (`value` минут, 0 — отмена) | `command`, `value`, `tv` |
 
 - `tv` — `tv_id`, название телевизора или пространство (комната) в HA; падежи учитываются
   («в нашей спальне» = «Спальня Наша»). Без `tv`: единственный телевизор или тот, где плеер запущен,

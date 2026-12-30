@@ -1982,7 +1982,10 @@ async function requestCommand(msg) {
     if (!online && !isVolume) return Object.assign(base, { ok: false, error: 'player_off', message: tr('assist.playerOff', { tv: t.name }) });
     if (!online && await tvPowerState(t.ip) !== 'on') return Object.assign(base, { ok: false, error: 'tv_off', message: tr('assist.tvOff', { tv: t.name }) });
     if (!online && !t.media_player) return Object.assign(base, { ok: false, error: 'no_media_player', message: tr('assist.noMediaPlayer', { tv: t.name }) });
-    const value = msg.value === '' || msg.value == null ? undefined : msg.value;
+    let value = msg.value === '' || msg.value == null ? undefined : msg.value;
+    // «на 25-ю минуту» в записи из архива — от начала передачи: телевизор ждёт там unix-время
+    const st = tvState[t.tv_id] || {};
+    if (command === 'seek_to' && st.archive && st.programme_start && +value < 1e8) value = st.programme_start + +value;
     const r = online ? await tvCommand(t, command, value)
         : await tvVolumeCommand(t, command, value).catch(err => { log(`громкость ${t.tv_id}: ${err.message}`); return { ok: false, error: err.message }; });
     if (!r) return Object.assign(base, { ok: false, error: 'timeout', message: tr('assist.timeout') });
@@ -2014,10 +2017,10 @@ async function requestCommand(msg) {
  *           каналов — error = ambiguous_channel и options, ничего не включается;
  *           from_start: включить канал и текущую передачу с начала (из архива)
  *   command: next_episode / prev_episode — соседняя серия текущего сериала; seek N — сдвиг на N секунд;
- *           seek_to N — абсолютная позиция (секунды от начала видео или unix-секунды архива);
+ *           seek_to N — абсолютная позиция (секунды от начала видео или передачи из архива; архив — можно и unix-секунды);
  *           from_start — текущая передача с начала; live — из архива в эфир;
  *           sleep N — выключить телевизор через N минут (0 — отменить)
- *   action: vod_search — найти (TV не нужен); vod_play — найти (или fid) и включить на телевизоре; оба ищут по
+ *   action: vod_search — найти (TV не нужен); vod_play — найти (или fid) и включить на телевизоре (minute — с какой минуты); оба ищут по
  *           всем источникам по очереди; quality ('4K', '1080p', 'best'… или словами в query) — в каком качестве;
  *           vod_info {query} — рейтинг (Кинопоиск, TMDB), жанры и описание фильма, TV не нужен;
  *           channel — включить канал по имени; status — что идёт; command {command, value?} — пауза, громкость,
@@ -2026,7 +2029,8 @@ async function requestCommand(msg) {
  *           favorite_add {query? | choice? | id?, tv?} — голосом: без названия — фильм, который сейчас идёт на
  *           телевизоре; с названием — поиск по источникам; вариантов несколько — список на экран и error = ambiguous.
  *           favorites_titles — избранное одними названиями (для ассистента: «подбери что-нибудь по моему избранному»);
- *           watchlist_add {text, by?} — «Посмотреть позже»: текст или ссылка с телефона (watchlist.js);
+ *           watchlist_add {text, by?} — «Посмотреть позже»: текст или ссылка с телефона (watchlist.js),
+ *           голосом без text — фильм, который идёт на телевизоре;
  *           watchlist — список; watchlist_remove {key | query} — убрать;
  *           vod_recommend {titles, tv?} — подборка: из названных фильмов остаются те, что есть у источников и не в
  *           избранном, и уходят на экран телевизора страницей с постерами (iptv/<tv_id>/suggest); выбрать — пультом
@@ -2195,6 +2199,7 @@ async function handleRequest(msg, resultTopic = 'iptv/request/result') {
         }
 
         const playId = rid + ':' + Date.now();
+        const startMinute = parseFloat(msg.minute) || 0;
         const wait = waitFor(`iptv/${t.tv_id}/vod/play/result`, m => m && m.request_id === playId, 30000);
         mqttPublish(`iptv/${t.tv_id}/vod/play`, {
             request_id: playId, id: item.id, fid: item.fid, episode_fid: msg.episode_fid != null ? msg.episode_fid : undefined,
@@ -2202,7 +2207,9 @@ async function handleRequest(msg, resultTopic = 'iptv/request/result') {
             stream: msg.stream != null ? msg.stream : undefined,
             // quality — высота кадра ('2160', '1080'…), 'max' или 'min': телевизор берёт такое или ближайшее
             quality: wantQuality || undefined,
-            from_start: !!msg.from_start, title: item.title
+            from_start: !!msg.from_start, title: item.title,
+            // «с 25 минуты» — телевизору в секундах (тем же полем просмотр переносят между телевизорами)
+            position: startMinute > 0 ? Math.round(startMinute * 60) : undefined
         });
         const r = await wait;
         if (!r) return reply({ ok: false, error: 'timeout', tv_id: t.tv_id, tv_name: t.name, id: item.id, fid: item.fid, title: item.title, message: tr('assist.timeout') });
@@ -2214,8 +2221,8 @@ async function handleRequest(msg, resultTopic = 'iptv/request/result') {
             kind: item.kind, src: item.src, error: r.error, alternatives,
             quality: ql.quality, quality_wanted: ql.wanted, quality_match: ql.match, qualities: ql.qualities,
             message: !r.ok ? tr('vod.playFailedTitle', { title: item.title, error: r.error })
-                : ql.key ? tr(ql.key, Object.assign({ q: ql.quality, wanted: ql.wanted }, played))
-                    : tr('assist.vodOn', played)
+                : (ql.key ? tr(ql.key, Object.assign({ q: ql.quality, wanted: ql.wanted }, played)) : tr('assist.vodOn', played))
+                    + (startMinute >= 1 ? tr('assist.vodFromMinute', { n: Math.floor(startMinute) }) : '')
         });
     } catch (err) {
         log(`request ${action}: ${err.message}`);
@@ -2263,10 +2270,18 @@ function watchPublic(item) {
     return Object.assign({}, item, { source: item.found ? sourceName(item.found.src) : null });
 }
 
-/** watchlist_add {text, by?} — прислали с телефона (webhook HA) или сказали голосом. */
+/**
+ * watchlist_add {text, by?} — прислали с телефона (webhook HA) или сказали голосом; голосом (by: 'voice') без
+ * text — фильм, который сейчас идёт на телевизоре (tv — на каком).
+ */
 async function requestWatchlistAdd(msg) {
     let text = String(msg.text || msg.query || '').trim();
     let known;
+    if (!text && msg.by === 'voice') {
+        const now = await playingMovie(msg.tv);
+        if (now.error) return now;
+        text = favName(now.movie);
+    }
     if (msg.tmdb && +msg.tmdb.id > 0) {   // с карточки каталога в плеере: фильм известен точно
         const c = await tmdb.card({ kind: msg.tmdb.kind, id: +msg.tmdb.id, language: msg.tmdb.lang });
         text = c.title;
@@ -2344,6 +2359,26 @@ function favDone(item, screens) {
 }
 
 /**
+ * Фильм, который сейчас идёт на телевизоре («добавь это в избранное», «…в посмотреть позже»); сериал — сам
+ * сериал, а не серия (vod_fav от плеера). → {movie: {id, title, year…}, tv_id} | готовый ответ с error
+ */
+async function playingMovie(tvQuery) {
+    const playing = t => { const s = tvState[t.tv_id]; return tvOnline[t.tv_id] && s && s.vod_title ? s : null; };
+    let list = Object.values(tvs).filter(playing);
+    if (String(tvQuery || '').trim()) {
+        const found = await resolveTv(tvQuery);
+        if (found.error) return tvError(found, tvQuery);
+        list = list.filter(t => t.tv_id === found.tv.tv_id);
+    }
+    if (!list.length) return { ok: false, error: 'no_movie', message: tr('assist.favoriteNoMovie') };
+    if (list.length > 1) return tvError({ error: 'ambiguous_tv', tvs: list.map(t => ({ tv_id: t.tv_id, name: t.name, area: '' })) }, tvQuery);
+    const s = playing(list[0]);
+    const movie = s.vod_fav || { id: s.vod_id, title: s.vod_title };
+    if (!movie.id) return { ok: false, error: 'no_movie', message: tr('assist.favoriteNoMovie') };
+    return { movie, tv_id: list[0].tv_id };
+}
+
+/**
  * favorite_add: {query} — найти по названию во всех источниках; {choice: N} или {id} — ответ на вопрос
  * «какой добавить»; пусто — фильм, который сейчас идёт на телевизоре (tv — на каком, если их несколько).
  */
@@ -2362,20 +2397,8 @@ async function requestFavoriteAdd(msg) {
     }
 
     if (!query) {
-        // «добавь это в избранное»: что идёт на телевизоре; сериал — сам сериал, а не серия (vod_fav от плеера)
-        const playing = t => { const s = tvState[t.tv_id]; return tvOnline[t.tv_id] && s && s.vod_title ? s : null; };
-        let list = Object.values(tvs).filter(playing);
-        if (String(msg.tv || '').trim()) {
-            const found = await resolveTv(msg.tv);
-            if (found.error) return tvError(found, msg.tv);
-            list = list.filter(t => t.tv_id === found.tv.tv_id);
-        }
-        if (!list.length) return { ok: false, error: 'no_movie', message: tr('assist.favoriteNoMovie') };
-        if (list.length > 1) return tvError({ error: 'ambiguous_tv', tvs: list.map(t => ({ tv_id: t.tv_id, name: t.name, area: '' })) }, msg.tv);
-        const s = playing(list[0]);
-        const f = s.vod_fav || { id: s.vod_id, title: s.vod_title };
-        if (!f.id) return { ok: false, error: 'no_movie', message: tr('assist.favoriteNoMovie') };
-        return favDone(f, [list[0].tv_id]);
+        const now = await playingMovie(msg.tv);
+        return now.error ? now : favDone(now.movie, [now.tv_id]);
     }
 
     const r = await vod.searchAll(query, { limit: FAV_OPTIONS });

@@ -652,6 +652,7 @@
         'assist.favoriteBadChoice': 'There is no such option',
         'assist.favoriteRemoved': 'Removed “{title}” from favourites',
         'assist.vodOn': 'Playing “{title}” on the TV “{tv}”',
+        'assist.vodFromMinute': ', from minute {n}',
         'assist.vodOnQuality': 'Playing “{title}” in {q} on the TV “{tv}”',
         'assist.vodOnNearest': 'There is no {wanted}, playing “{title}” in {q} on the TV “{tv}”',
         'assist.vodOnOnly': 'Found it only in {q}. Playing “{title}” on the TV “{tv}”',

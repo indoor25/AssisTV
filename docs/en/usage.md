@@ -313,6 +313,7 @@ memorise: the AI gets the meaning.
 | "Add this to favourites" | the movie or series that is playing |
 | "Add Interstellar to favourites" | finds and adds it; if several fit, asks which |
 | "Add Dune to watch later", "Add this to watch later" | to the "Watch later" list: by title or what is playing |
+| "Remove Dune from watch later", "Remove this from watch later" | remove from the list: by title or what is playing; several similar titles — the assistant asks which one |
 | "What's in my favourites?" | names a few and says how many there are |
 | "Find me movies based on my favourites" | a selection page on the TV screen (see above) |
 | "Play the second one" | movie no. 2 from the selection on the screen |

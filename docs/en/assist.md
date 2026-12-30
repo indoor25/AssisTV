@@ -65,6 +65,7 @@ language — the add-on option `language`, by default the Home Assistant languag
 | IPTV: movie rating and description | Kinopoisk and TMDB rating, genres, description; whether you have the movie |
 | IPTV: add a movie to favourites | add to favourites: what is playing, or by title |
 | IPTV: add to Watch later | add to "Watch later": what is playing, or by title |
+| IPTV: remove from Watch later | remove from "Watch later": what is playing, or by title |
 | IPTV: list favourite movies | what is in the favourites (and what was already watched) |
 | IPTV: suggest movies on the TV | show a selection on the TV as a page of posters; "more options" |
 | IPTV: player control | pause, resume, stop, next/previous channel, volume, mute, open the player, turn the TV off, show from the start, live TV, seek, sleep timer |

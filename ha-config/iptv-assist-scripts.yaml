@@ -395,6 +395,41 @@ iptv_watchlist_add:
     - stop: ""
       response_variable: result
 
+iptv_watchlist_remove:
+  alias: 'IPTV: remove from Watch later'
+  description: >-
+    Removes a movie or series from the "Watch later" list of the IPTV player — for "remove … from watch later",
+    "delete … from watch later", "remove this from watch later". It does not touch the favourites. Call it only
+    when the user clearly asks to remove. query — the title as the user said it (a year may be included); leave
+    it empty for the movie that is playing on the TV right now. Result: message — retell it in one short
+    sentence. error = ambiguous — nothing was removed, ask which of options and call again with the exact title
+    and year; not_found — it is not in the list; no_movie — nothing is playing, ask for the title.
+  icon: mdi:clock-minus-outline
+  mode: parallel
+  fields:
+    query:
+      name: Title
+      description: Movie or series title, optionally with the year. Leave empty for the movie that is playing now ("this" is not a title).
+      example: Dune 2021
+      selector:
+        text: {}
+    tv:
+      name: TV
+      description: TV name or room, only for the movie that is playing now. Leave empty if the user did not say.
+      selector:
+        text: {}
+  sequence:
+  - action: script.iptv_zapros
+    data:
+      request:
+        action: watchlist_remove
+        query: "{{ query | default('') }}"
+        tv: "{{ tv | default('') }}"
+        by: voice
+    response_variable: result
+  - stop: ''
+    response_variable: result
+
 iptv_player_control:
   alias: "IPTV: player control"
   description: >-

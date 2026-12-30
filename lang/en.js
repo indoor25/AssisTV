@@ -643,6 +643,7 @@
         'assist.watchNoTitle': 'Could not tell which movie this is: “{text}”',
         'assist.watchRemoved': 'Removed “{title}” from “Watch later”',
         'assist.watchNotFound': '“{title}” is not in “Watch later”',
+        'assist.watchWhich': 'Similar titles in “Watch later”: {list}. Which one to remove?',
         'assist.watchList': '“Watch later” has {n}: {list}',
         'assist.watchEmpty': '“Watch later” is empty',
         'assist.favoriteAlready': '“{title}” is already in favourites',

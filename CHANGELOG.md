@@ -3,6 +3,12 @@
 Versions: the TV player (`config.xml`) and the Home Assistant add-on (`ha-addon/epg_builder/config.yaml`)
 are numbered separately. The installer (`installer/package.json`) has its own version too.
 
+## Add-on 2.25.4
+
+- Voice: "remove … from watch later" — new script "IPTV: remove from Watch later" (`iptv_watchlist_remove`): by title or
+  the movie that is playing; when several titles are similar, nothing is removed and the assistant asks which one.
+  Update the scripts from `ha-config/iptv-assist-scripts.yaml` and expose it to Assist.
+
 ## Add-on 2.25.3
 
 - Voice: "add this to …" — the word "this" is no longer searched as a title, it means the movie that is playing.

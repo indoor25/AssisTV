@@ -643,6 +643,7 @@
         'assist.watchNoTitle': 'Не зрозумів, що це за фільм: «{text}»',
         'assist.watchRemoved': 'Прибрав «{title}» з «Переглянути пізніше»',
         'assist.watchNotFound': 'У «Переглянути пізніше» немає «{title}»',
+        'assist.watchWhich': 'У «Переглянути пізніше» схожі: {list}. Який прибрати?',
         'assist.watchList': 'У «Переглянути пізніше» {n}: {list}',
         'assist.watchEmpty': 'У «Переглянути пізніше» порожньо',
         'assist.favoriteAlready': '«{title}» вже в обраному',

@@ -643,6 +643,7 @@
         'assist.watchNoTitle': 'Не понял, какой это фильм: «{text}»',
         'assist.watchRemoved': 'Убрал «{title}» из «Посмотреть позже»',
         'assist.watchNotFound': 'В «Посмотреть позже» нет «{title}»',
+        'assist.watchWhich': 'В «Посмотреть позже» похожие: {list}. Какой убрать?',
         'assist.watchList': 'В «Посмотреть позже» {n}: {list}',
         'assist.watchEmpty': 'В «Посмотреть позже» пусто',
         'assist.favoriteAlready': '«{title}» уже в избранном',

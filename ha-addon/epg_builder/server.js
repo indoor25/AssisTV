@@ -39,7 +39,7 @@ const http = require('http');
 const zlib = require('zlib');
 const { buildPlaylists, assemblePlaylists, archiveProgrammes, upcomingProgrammes, previousProgramme, programmeInfo, resolveChannel, isSourceUrl, normalizeChannelName, NO_EPG } = require('./build');
 const card = require('./card-data');
-const { createVod, parseQuality, cleanTitle } = require('./vod');
+const { createVod, parseQuality, parseQuery, cleanTitle } = require('./vod');
 const { createTmdb } = require('./tmdb');
 const { createKinopoisk } = require('./kinopoisk');
 const { createArchiveChecker } = require('./archive');
@@ -2075,7 +2075,7 @@ async function handleRequest(msg, resultTopic = 'iptv/request/result') {
         }
         if (action === 'watchlist_add') return reply(await requestWatchlistAdd(msg));
         if (action === 'watchlist') return reply(requestWatchlist());
-        if (action === 'watchlist_remove') return reply(requestWatchlistRemove(msg));
+        if (action === 'watchlist_remove') return reply(await requestWatchlistRemove(msg));
         if (action === 'vod_info') return reply(await requestVodInfo(msg));
         if (action === 'favorite_add') return reply(await requestFavoriteAdd(msg));
         if (action === 'favorites_titles') return reply(requestFavoritesTitles());
@@ -2313,22 +2313,49 @@ function requestWatchlist() {
     };
 }
 
-/** watchlist_remove {key} — с телевизора; {query} — голосом, по названию. */
-function requestWatchlistRemove(msg) {
+/**
+ * Запись по названию, сказанному голосом. Удаляем, только когда название совпало почти дословно и спутать не с чем;
+ * иначе — options, и ассистент переспрашивает.
+ */
+function findInWatchlist(query) {
+    const q = parseQuery(query);
+    const asked = [query, q.text].filter(Boolean).map(t => ChannelMatch.analyze(t, false));
+    const score = i => Math.max(0, ...[i.title, i.originalTitle].filter(Boolean).map(t => {
+        const a = ChannelMatch.analyze(t, false);
+        return Math.max(...asked.map(x => ChannelMatch.score(x, a)));
+    }));
+    let hits = watchlist.list().map(i => ({ i, sc: score(i) })).filter(h => h.sc >= vod.MIN_SCORE).sort((x, y) => y.sc - x.sc);
+    if (q.year && hits.some(h => h.i.year === q.year)) hits = hits.filter(h => h.i.year === q.year);
+    const close = hits.filter(h => h.sc >= hits[0].sc - FAV_CLOSE);
+    if (close.length === 1 && close[0].sc >= FAV_SURE) return { item: close[0].i };
+    return { options: (close.length > 1 ? close : hits).slice(0, FAV_OPTIONS).map(h => h.i) };
+}
+
+/** watchlist_remove {key} — с телевизора; {query} — голосом, по названию; by: 'voice' без названия — фильм, который идёт. */
+async function requestWatchlistRemove(msg) {
+    const voice = msg.by === 'voice';
     let key = msg.key;
-    if (!key && msg.query) {
-        const qa = ChannelMatch.analyze(String(msg.query), false);
-        let best = null;
-        watchlist.list().forEach(i => {
-            const sc = ChannelMatch.score(qa, ChannelMatch.analyze(i.title, false));
-            if (!best || sc > best.sc) best = { i, sc };
-        });
-        if (best && best.sc >= vod.MIN_SCORE) key = best.i.key;
+    let query = String(msg.query || '').trim();
+    if (!key && voice && (!query || isThisMovie(query))) {
+        const now = await playingMovie(msg.tv);
+        if (now.error) return now;
+        const same = watchlist.findByFound(now.movie.id);
+        if (same) key = same.key;
+        query = favName(now.movie);
+    }
+    if (!key && query) {
+        const r = findInWatchlist(query);
+        if (r.item) key = r.item.key;
+        else if (r.options.length) {
+            const names = r.options.map(favName);
+            return { ok: false, error: 'ambiguous', query, options: names, message: tr('assist.watchWhich', { list: names.slice(0, VOICE_RESULTS).join('; ') }) };
+        }
     }
     const prev = key ? watchlist.remove(key) : null;
-    if (!prev) return { ok: false, error: 'not_found', message: tr('assist.watchNotFound', { title: msg.query || '' }) };
+    if (!prev) return { ok: false, error: 'not_found', message: tr('assist.watchNotFound', { title: query }) };
     syncFavoritePosterPins();
-    return { ok: true, key: prev.key, title: prev.title, items: watchlist.list().map(watchPublic), message: tr('assist.watchRemoved', { title: prev.title }) };
+    const done = { ok: true, key: prev.key, title: prev.title, message: tr('assist.watchRemoved', { title: prev.title }) };
+    return voice ? done : Object.assign(done, { items: watchlist.list().map(watchPublic) });
 }
 
 // ───────── «добавь в избранное» голосом ─────────
@@ -3308,7 +3335,7 @@ const server = http.createServer(async (req, res) => {
             let body;
             try { body = JSON.parse(await readBody(req) || '{}'); } catch (e) { return sendJson(res, 400, { ok: false, error: 'bad_json' }); }
             if (body.action === 'add') return sendJson(res, 200, await requestWatchlistAdd(body));
-            if (body.action === 'remove') return sendJson(res, 200, requestWatchlistRemove(body));
+            if (body.action === 'remove') return sendJson(res, 200, await requestWatchlistRemove(body));
             if (body.action === 'recheck' && body.key) {
                 const it = await watchlist.recheck(body.key);
                 syncFavoritePosterPins();
